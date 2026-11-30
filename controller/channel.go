@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	relaychannel "github.com/QuantumNous/new-api/relay/channel"
+	"github.com/QuantumNous/new-api/relay/channel/cloudflare"
 	"github.com/QuantumNous/new-api/relay/channel/cohere"
 	"github.com/QuantumNous/new-api/relay/channel/gemini"
 	"github.com/QuantumNous/new-api/relay/channel/gmicloud"
@@ -1345,6 +1346,7 @@ func FetchModels(c *gin.Context) {
 	var req struct {
 		BaseURL string `json:"base_url"`
 		Type    int    `json:"type"`
+		Other   string `json:"other"`
 		Key     string `json:"key"`
 	}
 
@@ -1378,6 +1380,22 @@ func FetchModels(c *gin.Context) {
 			return
 		}
 		key = apiKey
+	}
+
+	if req.Type == constant.ChannelCloudflare {
+		models, err := cloudflare.FetchCatalog(c.Request.Context(), baseURL, req.Other, key, "")
+		if err != nil {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": fmt.Sprintf("获取Cloudflare模型失败: %s", err.Error()),
+			})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"data":    cloudflare.AllModelNames(models),
+		})
+		return
 	}
 
 	if req.Type == constant.ChannelTypeOllama {

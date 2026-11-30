@@ -327,6 +327,7 @@ export const MODEL_FETCHABLE_CHANNEL_TYPES = new Set([
   23,
   31,
   CHANNEL_TYPE_MINIMAX,
+  39,
   40,
   42,
   48,

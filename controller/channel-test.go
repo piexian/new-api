@@ -22,6 +22,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/relay"
+	"github.com/QuantumNous/new-api/relay/channel/cloudflare"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
@@ -66,6 +67,9 @@ func normalizeChannelTestEndpoint(channel *model.Channel, modelName, endpointTyp
 	}
 	if channel != nil && channel.Type == constant.ChannelTypeTypeSafe {
 		return string(constant.EndpointTypeTypeSafe)
+	}
+	if channel != nil && channel.Type == constant.ChannelCloudflare {
+		return string(cloudflare.EndpointTypeForModel(modelName))
 	}
 	if channel != nil && channel.Type == constant.ChannelTypeCodex {
 		return string(constant.EndpointTypeOpenAIResponse)
@@ -1068,6 +1072,14 @@ func buildTestRequest(model string, endpointType string, channel *model.Channel,
 			return req
 		case constant.EndpointTypeTypeSafe:
 			// TypeSafe System One 原生评估请求, 与上游 /v1/systemone 报文一致
+			if cloudflare.IsClairicModel(model) {
+				// clairic 收类型化字段表, 不接受题面表
+				return &dto.SystemOneRequest{
+					Model:  model,
+					State:  json.RawMessage(`"The channel test total is 42."`),
+					Fields: json.RawMessage(`{"amount":{"type":"number","instructions":"the amount mentioned in the state"}}`),
+				}
+			}
 			return &dto.SystemOneRequest{
 				Model:     model,
 				State:     json.RawMessage(`"This is a harmless channel test."`),

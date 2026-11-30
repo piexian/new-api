@@ -552,11 +552,13 @@ func GetAndValidateSystemOneRequest(c *gin.Context) (*dto.SystemOneRequest, erro
 	if request.Model == "" {
 		return nil, errors.New("model is required")
 	}
-	if len(request.State) == 0 {
+	hasQuestions := len(request.Questions) > 0 && string(request.Questions) != "{}"
+	hasFields := len(request.Fields) > 0 && string(request.Fields) != "{}"
+	switch {
+	case !hasQuestions && !hasFields:
+		return nil, errors.New("questions or fields is required")
+	case hasQuestions && len(request.State) == 0:
 		return nil, errors.New("state is required")
-	}
-	if len(request.Questions) == 0 || string(request.Questions) == "{}" {
-		return nil, errors.New("questions is required")
 	}
 	return request, nil
 }

@@ -1495,6 +1495,7 @@ const EditChannelModal = (props) => {
               base_url: inputs['base_url'],
               type: inputs['type'],
               key: inputs['key'],
+              other: inputs['other'],
             },
             { skipErrorHandler: true },
           );

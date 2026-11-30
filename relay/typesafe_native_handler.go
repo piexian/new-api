@@ -19,7 +19,7 @@ import (
 	"github.com/tidwall/sjson"
 )
 
-// TypeSafeNativeHelper 透传 TypeSafe 和 OpenCode Zen 的 System One 请求及响应。
+// TypeSafeNativeHelper 透传 TypeSafe、OpenCode Zen 与 Cloudflare Workers AI 的 System One 请求及响应。
 func TypeSafeNativeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types.NewAPIError) {
 	info.InitChannelMeta(c)
 	// Gemini 渠道上的 systemone 协议仅服务 Decisions 模型:state→input 转换
@@ -30,11 +30,11 @@ func TypeSafeNativeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIEr
 	if info.ChannelType == constant.ChannelTypeOpenAI {
 		return OpenAIDecisionsViaSystemOneHelper(c, info)
 	}
-	if info.ChannelType != constant.ChannelTypeTypeSafe && info.ChannelType != constant.ChannelTypeOpenCode {
+	if info.ChannelType != constant.ChannelTypeTypeSafe && info.ChannelType != constant.ChannelTypeOpenCode && info.ChannelType != constant.ChannelCloudflare {
 		return types.NewErrorWithStatusCode(fmt.Errorf("native endpoint is not supported by the selected channel"), types.ErrorCodeInvalidApiType, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
 
-	if info.ChannelType == constant.ChannelTypeOpenCode {
+	if info.ChannelType == constant.ChannelTypeOpenCode || info.ChannelType == constant.ChannelCloudflare {
 		if err := helper.ModelMappedHelper(c, info, nil); err != nil {
 			return types.NewError(err, types.ErrorCodeChannelModelMappedError, types.ErrOptionWithSkipRetry())
 		}

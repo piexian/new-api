@@ -1,15 +1,45 @@
 package cloudflare
 
-import dto "github.com/QuantumNous/new-api/relaykit/dto"
+// CfImageRequest 是文生图模型在 /ai/run/{model} 上的请求体。
+type CfImageRequest struct {
+	Prompt string `json:"prompt"`
+	Steps  *int   `json:"steps,omitempty"`
+}
 
-type CfRequest struct {
-	Messages    []dto.Message `json:"messages,omitempty"`
-	Lora        string        `json:"lora,omitempty"`
-	MaxTokens   uint          `json:"max_tokens,omitempty"`
-	Prompt      string        `json:"prompt,omitempty"`
-	Raw         bool          `json:"raw,omitempty"`
-	Stream      bool          `json:"stream,omitempty"`
-	Temperature *float64      `json:"temperature,omitempty"`
+type CfImageResponse struct {
+	Result struct {
+		Image string `json:"image"`
+	} `json:"result"`
+}
+
+// CfRerankRequest 对齐 @cf/baai/bge-reranker-base 的入参。
+type CfRerankRequest struct {
+	Query    string            `json:"query"`
+	Contexts []CfRerankContext `json:"contexts"`
+	TopK     *int              `json:"top_k,omitempty"`
+}
+
+type CfRerankContext struct {
+	Text string `json:"text"`
+}
+
+type CfRerankResponse struct {
+	Result struct {
+		Response []struct {
+			ID    int     `json:"id"`
+			Score float64 `json:"score"`
+		} `json:"response"`
+	} `json:"result"`
+}
+
+// CfTTSRequest 对齐 Deepgram Aura 系列在 /ai/run/{model} 上的入参。
+type CfTTSRequest struct {
+	Text       string `json:"text"`
+	Speaker    string `json:"speaker,omitempty"`
+	Encoding   string `json:"encoding,omitempty"`
+	Container  string `json:"container,omitempty"`
+	SampleRate *int   `json:"sample_rate,omitempty"`
+	BitRate    *int   `json:"bit_rate,omitempty"`
 }
 
 type CfAudioResponse struct {
