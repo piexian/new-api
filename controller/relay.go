@@ -334,7 +334,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	useChannel := c.GetStringSlice("use_channel")
 	if len(useChannel) > 1 {
 		retryLogStr := fmt.Sprintf("重试：%s", strings.Trim(strings.Join(strings.Fields(fmt.Sprint(useChannel)), "->"), "[]"))
-		logger.LogInfo(c, retryLogStr)
+		logger.LogDebug(c, retryLogStr)
 	}
 	if newAPIError != nil {
 		// 终态错误始终计数一次；开启 count_retries 的规则还会包含此前的重试失败。
@@ -748,7 +748,7 @@ func RelayTask(c *gin.Context) {
 	useChannel := c.GetStringSlice("use_channel")
 	if len(useChannel) > 1 {
 		retryLogStr := fmt.Sprintf("重试：%s", strings.Trim(strings.Join(strings.Fields(fmt.Sprint(useChannel)), "->"), "[]"))
-		logger.LogInfo(c, retryLogStr)
+		logger.LogDebug(c, retryLogStr)
 	}
 
 	// ── 成功：结算 + 日志 + 插入任务 ──
