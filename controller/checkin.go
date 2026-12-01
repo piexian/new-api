@@ -31,6 +31,20 @@ func rollCheckinRewardForRequest(c *gin.Context, userId int, isMakeup bool) int 
 // finishCheckinResponse 签到/补签共用的响应收尾：系统日志、还款信息、放贷人入账日志
 func finishCheckinResponse(c *gin.Context, userId int, checkin *model.Checkin, loanRepay *model.LoanRepayInfo, lenderCredits []model.LenderCredit, action string) {
 	model.RecordLog(userId, model.LogTypeSystem, fmt.Sprintf("%s，获得额度 %s", action, logger.LogQuota(checkin.QuotaAwarded)))
+	recordAuditEvent(c, model.AuditEvent{
+		Category:     model.AuditCategoryFinance,
+		Action:       "user.checkin",
+		Outcome:      model.AuditOutcomeSuccess,
+		TargetUserId: userId,
+		ResourceType: "checkin",
+		ResourceId:   checkin.CheckinDate,
+		Summary:      fmt.Sprintf("%s，获得额度 %s", action, logger.LogQuota(checkin.QuotaAwarded)),
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"action":        action,
+			"checkin_date":  checkin.CheckinDate,
+			"quota_awarded": logger.LogQuota(checkin.QuotaAwarded),
+		}),
+	})
 	data := gin.H{
 		"quota_awarded": checkin.QuotaAwarded,
 		"checkin_date":  checkin.CheckinDate,

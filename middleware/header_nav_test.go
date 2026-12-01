@@ -53,7 +53,7 @@ func setupHeaderNavAuthTestDB(t *testing.T, user model.User) {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 
-	require.NoError(t, db.AutoMigrate(&model.User{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.AuditEvent{}))
 	require.NoError(t, db.Create(&user).Error)
 	model.DB = db
 
@@ -86,7 +86,13 @@ func performHeaderNavRequest(t *testing.T, handler gin.HandlerFunc, authenticate
 	router := gin.New()
 	router.Use(sessions.Sessions("session", cookie.NewStore([]byte("header-nav-test"))))
 	router.GET("/login", func(c *gin.Context) {
+		userSession, err := model.CreateUserSession(1, "password", c.ClientIP(), c.GetHeader("User-Agent"))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"success": false})
+			return
+		}
 		session := sessions.Default(c)
+		session.Set("session_id", userSession.SessionId)
 		session.Set("username", "tester")
 		session.Set("role", common.RoleCommonUser)
 		session.Set("id", 1)

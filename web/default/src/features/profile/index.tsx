@@ -28,6 +28,7 @@ import {
 import { useStatus } from '@/hooks/use-status'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { ActiveSessionsCard } from './components/active-sessions-card'
 import { CheckinCalendarCard } from './components/checkin-calendar-card'
 import { LanguagePreferencesCard } from './components/language-preferences-card'
 import { PasskeyCard } from './components/passkey-card'
@@ -73,6 +74,7 @@ export function Profile() {
                   loading={loading}
                   onRefresh={refreshProfile}
                 />
+                <ActiveSessionsCard loading={loading} />
               </div>
 
               <div className='space-y-4 sm:space-y-6 xl:sticky xl:top-6'>

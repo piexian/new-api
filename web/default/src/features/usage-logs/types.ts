@@ -484,6 +484,68 @@ export interface GetEmailLogsParams {
 }
 
 // ============================================================================
+// Audit Event Types
+// ============================================================================
+
+export interface AuditEvent {
+  id: number
+  created_at: number
+  category: string
+  action: string
+  outcome: string
+  actor_user_id: number
+  actor_username: string
+  actor_role: number
+  auth_method: string
+  target_user_id: number
+  target_username: string
+  resource_type: string
+  resource_id: string
+  ip: string
+  peer_ip?: string
+  cf_ray?: string
+  user_agent: string
+  request_id: string
+  method: string
+  route: string
+  path: string
+  http_status: number
+  summary: string
+  details: string
+}
+
+export interface GetAuditEventsParams {
+  p?: number
+  page_size?: number
+  start_timestamp?: number
+  end_timestamp?: number
+  category?: string
+  action?: string
+  outcome?: string
+  actor_user_id?: number
+  actor_username?: string
+  target_user_id?: number
+  target_username?: string
+  user_id?: number
+  resource_type?: string
+  resource_id?: string
+  ip?: string
+  request_id?: string
+  keyword?: string
+}
+
+export interface GetAuditEventsResponse {
+  success: boolean
+  message?: string
+  data?: {
+    items: AuditEvent[]
+    total: number
+    page: number
+    page_size: number
+  }
+}
+
+// ============================================================================
 // Fetch Logs Configuration
 // ============================================================================
 

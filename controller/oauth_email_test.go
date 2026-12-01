@@ -176,7 +176,7 @@ func TestNewGitHubOAuthUserEmailConflictCreatesTransferTarget(t *testing.T) {
 
 func TestNewOAuthUserEmailConflictUsesProviderSpecificTransferCandidate(t *testing.T) {
 	db := setupUserSelfControllerTestDB(t)
-	if err := db.AutoMigrate(&model.UserOAuthBinding{}, &model.CustomOAuthProvider{}); err != nil {
+	if err := db.AutoMigrate(&model.UserOAuthBinding{}, &model.CustomOAuthProvider{}, &model.UserSession{}, &model.AuditEvent{}); err != nil {
 		t.Fatalf("migrate OAuth tables: %v", err)
 	}
 	owner := seedSelfUser(t, db, "mock-email-owner", "")

@@ -89,6 +89,7 @@ import {
   CalendarClock,
   ShieldBan,
   ShieldAlert,
+  ShieldCheck,
   ServerCog,
   Mail,
 } from 'lucide-react';
@@ -148,6 +149,8 @@ export function getLucideIcon(key, selected = false) {
       return <CheckSquare {...commonProps} color={iconColor} />;
     case 'email':
       return <Mail {...commonProps} color={iconColor} />;
+    case 'audit':
+      return <ShieldCheck {...commonProps} color={iconColor} />;
     case 'topup':
       return <CreditCard {...commonProps} color={iconColor} />;
     case 'invite':

@@ -173,7 +173,16 @@ func HandleOAuth(c *gin.Context) {
 
 	// 1. Validate state (CSRF protection)
 	state := c.Query("state")
-	if state == "" || session.Get("oauth_state") == nil || state != session.Get("oauth_state").(string) {
+	expectedState, _ := session.Get("oauth_state").(string)
+	if state == "" || expectedState == "" || state != expectedState {
+		recordAuditEvent(c, model.AuditEvent{
+			Category:   model.AuditCategoryAuth,
+			Action:     "auth.oauth_blocked",
+			Outcome:    model.AuditOutcomeBlocked,
+			AuthMethod: "oauth:" + providerName,
+			Summary:    "OAuth callback rejected: invalid state",
+			Details:    model.EncodeAuditDetails(map[string]interface{}{"provider": providerName, "reason": "oauth_state_invalid"}),
+		})
 		c.JSON(http.StatusForbidden, gin.H{
 			"success": false,
 			"code":    "oauth_state_invalid",
@@ -210,6 +219,8 @@ func HandleOAuth(c *gin.Context) {
 
 	// 4. Check if user is already logged in (bind flow)
 	if session.Get("username") != nil {
+		session.Delete("oauth_state")
+		_ = session.Save()
 		handleOAuthBind(c, providerName, provider)
 		return
 	}
@@ -218,6 +229,8 @@ func HandleOAuth(c *gin.Context) {
 	if blockLoginForMissingUserAgent(c, nil) {
 		return
 	}
+	session.Delete("oauth_state")
+	_ = session.Save()
 
 	// 5. Exchange code for token
 	code := c.Query("code")
@@ -261,6 +274,18 @@ func HandleOAuth(c *gin.Context) {
 		return
 	}
 	if user.Status != common.UserStatusEnabled {
+		recordAuditEvent(c, model.AuditEvent{
+			Category:       model.AuditCategoryAuth,
+			Action:         "auth.oauth_blocked",
+			Outcome:        model.AuditOutcomeBlocked,
+			AuthMethod:     "oauth:" + providerName,
+			TargetUserId:   user.Id,
+			TargetUsername: user.Username,
+			ResourceType:   "user",
+			ResourceId:     strconv.Itoa(user.Id),
+			Summary:        "OAuth login blocked: account disabled",
+			Details:        model.EncodeAuditDetails(map[string]interface{}{"provider": providerName, "reason": model.LoginAuditReasonAccountDisabled}),
+		})
 		apiDisabledUser(c, user)
 		return
 	}
@@ -275,6 +300,11 @@ func handleOAuthBind(c *gin.Context, providerKey string, provider oauth.Provider
 		apiLoginErrorI18n(c, "oauth_not_enabled", i18n.MsgOAuthNotEnabled, providerParams(provider.GetName()))
 		return
 	}
+	userPtr, ok := resolveActiveSessionUser(c)
+	if !ok {
+		return
+	}
+	user := *userPtr
 
 	// Exchange code for token
 	code := c.Query("code")
@@ -304,16 +334,6 @@ func handleOAuthBind(c *gin.Context, providerKey string, provider oauth.Provider
 		}
 	}
 
-	// Get current user from session
-	session := sessions.Default(c)
-	id := session.Get("id")
-	user := model.User{Id: id.(int)}
-	err = user.FillUserById()
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-
 	// Handle binding based on provider type
 	if genericProvider, ok := provider.(*oauth.GenericOAuthProvider); ok {
 		// Custom provider: use user_oauth_bindings table
@@ -339,6 +359,9 @@ func handleOAuthBind(c *gin.Context, providerKey string, provider oauth.Provider
 		handleOAuthError(c, err)
 		return
 	}
+	recordUserSecurityAudit(c, user.Id, "user.oauth_bind", map[string]interface{}{
+		"provider": providerKey,
+	})
 
 	common.ApiSuccessI18n(c, i18n.MsgOAuthBindSuccess, gin.H{
 		"action": "bind",

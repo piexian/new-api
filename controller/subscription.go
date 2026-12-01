@@ -486,6 +486,11 @@ func AdminCreateUserSubscription(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAuditFor(c, userId, "subscription.user_create", map[string]interface{}{
+		"target_user_id": userId,
+		"plan_id":        req.PlanId,
+		"purchase_mode":  req.PurchaseMode,
+	})
 	if msg != "" {
 		common.ApiSuccess(c, gin.H{"message": msg})
 		return
@@ -563,11 +568,18 @@ func AdminInvalidateUserSubscription(c *gin.Context) {
 		common.ApiErrorMsg(c, "无效的订阅ID")
 		return
 	}
+	var existing model.UserSubscription
+	_ = model.DB.Where("id = ?", subId).First(&existing).Error
 	msg, err := model.AdminInvalidateUserSubscription(subId)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAuditFor(c, existing.UserId, "subscription.user_invalidate", map[string]interface{}{
+		"subscription_id": subId,
+		"target_user_id":  existing.UserId,
+		"plan_id":         existing.PlanId,
+	})
 	if msg != "" {
 		common.ApiSuccess(c, gin.H{"message": msg})
 		return
@@ -582,11 +594,20 @@ func AdminDeleteUserSubscription(c *gin.Context) {
 		common.ApiErrorMsg(c, "无效的订阅ID")
 		return
 	}
+	var existing model.UserSubscription
+	_ = model.DB.Where("id = ?", subId).First(&existing).Error
 	msg, err := model.AdminDeleteUserSubscription(subId)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAuditFor(c, existing.UserId, "subscription.user_delete", map[string]interface{}{
+		"subscription_id": subId,
+		"target_user_id":  existing.UserId,
+		"plan_id":         existing.PlanId,
+		"amount_total":    existing.AmountTotal,
+		"amount_used":     existing.AmountUsed,
+	})
 	if msg != "" {
 		common.ApiSuccess(c, gin.H{"message": msg})
 		return

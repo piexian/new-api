@@ -33,6 +33,7 @@ import { useTranslation } from 'react-i18next';
 import {
   compareObjects,
   API,
+  isRoot,
   showError,
   showSuccess,
   showWarning,
@@ -146,7 +147,10 @@ export default function SettingsLog(props) {
                 ({t('约')} {daysDiff} {t('天前')})
               </Text>
             )}
-            <Text style={{ color: '#333' }}> {t('之前的所有日志')}</Text>
+            <Text style={{ color: '#333' }}>
+              {' '}
+              {t('之前的消费与错误日志（审计日志不会被删除）')}
+            </Text>
           </div>
           <p style={{ marginTop: '12px' }}>
             <Text type='danger'>
@@ -235,36 +239,42 @@ export default function SettingsLog(props) {
                   )}
                 />
               </Col>
-              <Col xs={24} sm={12} md={8} lg={8} xl={8}>
-                <Spin spinning={loadingCleanHistoryLog}>
-                  <Form.DatePicker
-                    label={t('清除历史日志')}
-                    field={'historyTimestamp'}
-                    type='dateTime'
-                    inputReadOnly={true}
-                    onChange={(value) => {
-                      setInputs({
-                        ...inputs,
-                        historyTimestamp: value,
-                      });
-                    }}
-                  />
-                  <Text
-                    type='tertiary'
-                    size='small'
-                    style={{ display: 'block', marginTop: 4, marginBottom: 8 }}
-                  >
-                    {t('将清除选定时间之前的所有日志')}
-                  </Text>
-                  <Button
-                    size='default'
-                    type='danger'
-                    onClick={onCleanHistoryLog}
-                  >
-                    {t('清除历史日志')}
-                  </Button>
-                </Spin>
-              </Col>
+              {isRoot() && (
+                <Col xs={24} sm={12} md={8} lg={8} xl={8}>
+                  <Spin spinning={loadingCleanHistoryLog}>
+                    <Form.DatePicker
+                      label={t('清除历史日志')}
+                      field={'historyTimestamp'}
+                      type='dateTime'
+                      inputReadOnly={true}
+                      onChange={(value) => {
+                        setInputs({
+                          ...inputs,
+                          historyTimestamp: value,
+                        });
+                      }}
+                    />
+                    <Text
+                      type='tertiary'
+                      size='small'
+                      style={{
+                        display: 'block',
+                        marginTop: 4,
+                        marginBottom: 8,
+                      }}
+                    >
+                      {t('仅清除选定时间之前的消费与错误日志，不影响审计记录')}
+                    </Text>
+                    <Button
+                      size='default'
+                      type='danger'
+                      onClick={onCleanHistoryLog}
+                    >
+                      {t('清除历史日志')}
+                    </Button>
+                  </Spin>
+                </Col>
+              )}
             </Row>
 
             <Row>

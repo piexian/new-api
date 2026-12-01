@@ -43,6 +43,7 @@ const routerMap = {
   risk_center: '/console/risk',
   subscription: '/console/subscription',
   log: '/console/log',
+  audit: '/console/audit-events',
   email: '/console/email-log',
   midjourney: '/console/midjourney',
   setting: '/console/setting',
@@ -111,15 +112,22 @@ const SiderBar = ({ onNavigate = () => {} }) => {
           localStorage.getItem('enable_task') === 'true' ? '' : 'tableHiddle',
       },
       {
+        text: t('审计事件'),
+        itemKey: 'audit',
+        to: '/audit-events',
+        className: isAdmin() ? '' : 'tableHiddle',
+      },
+      {
         text: t('邮件日志'),
         itemKey: 'email',
         to: '/email-log',
-        className: isAdmin() ? '' : 'tableHiddle',
+        className: isRoot() ? '' : 'tableHiddle',
       },
     ];
 
     // 根据配置过滤项目
     const filteredItems = items.filter((item) => {
+      if (item.itemKey === 'audit') return true;
       const configVisible = isModuleVisible('console', item.itemKey);
       return configVisible;
     });
@@ -130,6 +138,7 @@ const SiderBar = ({ onNavigate = () => {} }) => {
     localStorage.getItem('enable_drawing'),
     localStorage.getItem('enable_task'),
     isAdmin(),
+    isRoot(),
     t,
     isModuleVisible,
   ]);

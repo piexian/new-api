@@ -79,9 +79,12 @@ func setupUserSelfControllerTestDB(t *testing.T) *gorm.DB {
 	}
 	model.DB = db
 	model.LOG_DB = db
+	model.AUDIT_DB = db
 
 	if err := db.AutoMigrate(
 		&model.User{},
+		&model.UserSession{},
+		&model.AuditEvent{},
 		&model.Log{},
 		&model.Redemption{},
 		&model.OneTimeInviteCode{},

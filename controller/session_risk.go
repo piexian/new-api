@@ -112,6 +112,7 @@ func PassSharedSession(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	markAuditLogged(c)
 	common.ApiSuccess(c, result)
 }
 
@@ -126,5 +127,6 @@ func DeleteSessionRiskPass(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	markAuditLogged(c)
 	common.ApiSuccess(c, nil)
 }

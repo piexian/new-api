@@ -32,7 +32,10 @@ func TestPasswordSetupGate(t *testing.T) {
 	router := gin.New()
 	router.Use(sessions.Sessions("session", cookie.NewStore([]byte("password-gate-test"))))
 	router.GET("/login", func(c *gin.Context) {
+		userSession, err := model.CreateUserSession(user.Id, "password", c.ClientIP(), c.GetHeader("User-Agent"))
+		require.NoError(t, err)
 		session := sessions.Default(c)
+		session.Set("session_id", userSession.SessionId)
 		session.Set("username", user.Username)
 		session.Set("role", user.Role)
 		session.Set("id", user.Id)

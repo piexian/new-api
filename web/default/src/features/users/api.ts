@@ -312,3 +312,55 @@ export async function deleteUserToken(
   const res = await api.delete(`/api/user/${userId}/tokens/${tokenId}`)
   return res.data
 }
+
+// ============================================================================
+// Admin User Session Management APIs
+// ============================================================================
+
+export interface AdminUserSession {
+  id: number
+  session_id: string
+  user_id: number
+  login_method: string
+  created_ip: string
+  created_ua: string
+  last_ip: string
+  last_ua: string
+  ip_change_count: number
+  ua_change_count: number
+  created_at: number
+  last_seen_at: number
+  expires_at: number
+  revoked_at: number
+  revoked_reason: string
+  revoked_by: number
+  is_current: boolean
+  is_active: boolean
+}
+
+export async function getUserSessions(
+  userId: number,
+  includeRevoked = true
+): Promise<ApiResponse<AdminUserSession[]>> {
+  const res = await api.get(`/api/user/${userId}/sessions`, {
+    params: { include_revoked: includeRevoked ? 'true' : 'false' },
+  })
+  return res.data
+}
+
+export async function revokeUserSession(
+  userId: number,
+  sessionId: string
+): Promise<ApiResponse<{ revoked: boolean }>> {
+  const res = await api.delete(
+    `/api/user/${userId}/sessions/${encodeURIComponent(sessionId)}`
+  )
+  return res.data
+}
+
+export async function revokeAllUserSessions(
+  userId: number
+): Promise<ApiResponse<{ revoked_count: number }>> {
+  const res = await api.post(`/api/user/${userId}/sessions/revoke_all`)
+  return res.data
+}

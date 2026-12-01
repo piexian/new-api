@@ -202,8 +202,11 @@ func PasskeyDelete(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	revokedSessions, _ := model.RevokeAllUserSessions(user.Id, c.GetString("session_id"), user.Id, "passkey_deleted")
 
-	recordUserSecurityAudit(c, user.Id, "user.passkey_delete", nil)
+	recordUserSecurityAudit(c, user.Id, "user.passkey_delete", map[string]interface{}{
+		"revoked_sessions": revokedSessions,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "Passkey 已解绑",
@@ -359,6 +362,14 @@ func PasskeyLoginFinish(c *gin.Context) {
 
 	waUser, credential, err := wa.FinishPasskeyLogin(handler, *sessionData, c.Request)
 	if err != nil {
+		recordAuditEvent(c, model.AuditEvent{
+			Category:   model.AuditCategoryAuth,
+			Action:     "auth.passkey_failure",
+			Outcome:    model.AuditOutcomeFailure,
+			AuthMethod: "passkey",
+			Summary:    "Passkey login verification failed",
+			Details:    model.EncodeAuditDetails(map[string]interface{}{"rp_id": rpID}),
+		})
 		apiPasskeyError(c, err)
 		return
 	}
@@ -379,6 +390,18 @@ func PasskeyLoginFinish(c *gin.Context) {
 		return
 	}
 	if modelUser.Status != common.UserStatusEnabled {
+		recordAuditEvent(c, model.AuditEvent{
+			Category:       model.AuditCategoryAuth,
+			Action:         "auth.passkey_blocked",
+			Outcome:        model.AuditOutcomeBlocked,
+			AuthMethod:     "passkey",
+			TargetUserId:   modelUser.Id,
+			TargetUsername: modelUser.Username,
+			ResourceType:   "user",
+			ResourceId:     strconv.Itoa(modelUser.Id),
+			Summary:        "Passkey login blocked: account disabled",
+			Details:        model.EncodeAuditDetails(map[string]interface{}{"reason": model.LoginAuditReasonAccountDisabled}),
+		})
 		apiDisabledUser(c, modelUser)
 		return
 	}
@@ -439,10 +462,12 @@ func AdminResetPasskey(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	revokedSessions, _ := model.RevokeAllUserSessions(user.Id, "", c.GetInt("id"), "admin_reset_passkey")
 
 	recordManageAuditFor(c, user.Id, "user.reset_passkey", map[string]interface{}{
-		"username": user.Username,
-		"id":       user.Id,
+		"username":         user.Username,
+		"id":               user.Id,
+		"revoked_sessions": revokedSessions,
 	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"embed"
 	"errors"
 	"fmt"
@@ -105,8 +106,10 @@ func main() {
 	model.InitIPBanCache()
 	go model.SyncIPBanCache(common.SyncFrequency)
 
-	// 风控中心过期数据清理（每小时）
-	go model.StartRiskDataRetention(1)
+	// 风控中心过期数据清理（仅主节点每小时执行）
+	if common.IsMasterNode {
+		go model.StartRiskDataRetention(1)
+	}
 
 	// 热更新配置
 	go model.SyncOptions(common.SyncFrequency)
@@ -209,8 +212,9 @@ func main() {
 	middleware.StartLoginAuditFlusher(0)
 	server.Use(middleware.IPBan())
 	middleware.SetUpLogger(server)
-	// Initialize session store
-	store := cookie.NewStore([]byte(common.SessionSecret))
+	// Initialize session store (HMAC signing + AES-256 encryption)
+	sessionEncKey := sha256.Sum256([]byte("session-enc:" + common.SessionSecret))
+	store := cookie.NewStore([]byte(common.SessionSecret), sessionEncKey[:])
 	store.Options(sessions.Options{
 		Path:     "/",
 		MaxAge:   2592000, // 30 days
@@ -373,6 +377,11 @@ func InitResources() error {
 
 	// Initialize SQL Database
 	err = model.InitLogDB()
+	if err != nil {
+		return err
+	}
+
+	err = model.InitAuditDB()
 	if err != nil {
 		return err
 	}

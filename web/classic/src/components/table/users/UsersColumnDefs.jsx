@@ -219,6 +219,7 @@ const renderOperations = (
     showResetTwoFAModal,
     showUserSubscriptionsModal,
     showUserTokensModal,
+    showUserSessionsModal,
     t,
   },
 ) => {
@@ -236,6 +237,12 @@ const renderOperations = (
       node: 'item',
       name: t('令牌管理'),
       onClick: () => showUserTokensModal(record),
+    },
+    {
+      node: 'item',
+      name: t('会话管理'),
+      disabled: record.role >= 100,
+      onClick: () => showUserSessionsModal(record),
     },
     {
       node: 'divider',
@@ -325,6 +332,7 @@ export const getUsersColumns = ({
   showResetTwoFAModal,
   showUserSubscriptionsModal,
   showUserTokensModal,
+  showUserSessionsModal,
 }) => {
   return [
     {
@@ -393,6 +401,7 @@ export const getUsersColumns = ({
           showResetTwoFAModal,
           showUserSubscriptionsModal,
           showUserTokensModal,
+          showUserSessionsModal,
           t,
         }),
     },

@@ -34,6 +34,7 @@ import {
   Settings,
   Shield,
   ShieldBan,
+  ShieldCheck,
   Ticket,
   User,
   Users,
@@ -42,7 +43,7 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import type { SidebarData } from '@/components/layout/types'
-import { useIsAdmin } from '@/hooks/use-admin'
+import { useIsAdmin, useIsRoot } from '@/hooks/use-admin'
 import { ROLE } from '@/lib/roles'
 
 /**
@@ -54,6 +55,7 @@ import { ROLE } from '@/lib/roles'
 export function useSidebarData(): SidebarData {
   const { t } = useTranslation()
   const isAdmin = useIsAdmin()
+  const isRoot = useIsRoot()
 
   return {
     navGroups: [
@@ -107,9 +109,19 @@ export function useSidebarData(): SidebarData {
           ...(isAdmin
             ? [
                 {
+                  title: t('Audit Events'),
+                  url: '/usage-logs/audit',
+                  icon: ShieldCheck,
+                },
+              ]
+            : []),
+          ...(isRoot
+            ? [
+                {
                   title: t('Email Logs'),
                   url: '/usage-logs/email',
                   icon: Mail,
+                  requiredRole: ROLE.SUPER_ADMIN,
                 },
               ]
             : []),

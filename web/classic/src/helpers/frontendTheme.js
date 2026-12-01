@@ -21,6 +21,8 @@ const defaultFrontendRoutes = [
   { from: '/console/channel', to: '/channels' },
   { from: '/console/models', to: '/models' },
   { from: '/console/playground', to: '/playground' },
+  { from: '/console/audit-events', to: '/usage-logs/audit' },
+  { from: '/console/email-log', to: '/usage-logs/email' },
   { from: '/console/log', to: '/usage-logs' },
   { from: '/console/user', to: '/users' },
   { from: '/console/redemption', to: '/redemption-codes' },

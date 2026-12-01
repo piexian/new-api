@@ -28,6 +28,7 @@ import {
   Tabs,
   TabPane,
   Popover,
+  Popconfirm,
   Modal,
 } from '@douyinfe/semi-ui';
 import {
@@ -94,6 +95,7 @@ const AccountManagement = ({
   setShowEmailBindModal,
   setShowWeChatBindModal,
   generateAccessToken,
+  revokeAccessToken,
   handleSystemTokenClick,
   setShowChangePasswordModal,
   setShowAccountDeleteModal,
@@ -968,15 +970,29 @@ const AccountManagement = ({
                         )}
                       </div>
                     </div>
-                    <Button
-                      type='primary'
-                      theme='solid'
-                      onClick={generateAccessToken}
-                      className='!bg-slate-600 hover:!bg-slate-700 w-full sm:w-auto'
-                      icon={<IconKey />}
-                    >
-                      {systemToken ? t('重新生成') : t('生成令牌')}
-                    </Button>
+                    <Space className='w-full sm:w-auto'>
+                      <Button
+                        type='primary'
+                        theme='solid'
+                        onClick={generateAccessToken}
+                        className='!bg-slate-600 hover:!bg-slate-700'
+                        icon={<IconKey />}
+                      >
+                        {systemToken ? t('重新生成') : t('生成令牌')}
+                      </Button>
+                      <Popconfirm
+                        title={t('确认吊销系统访问令牌？')}
+                        content={t(
+                          '吊销后，所有使用该令牌的脚本或客户端将立即失效。',
+                        )}
+                        okType='danger'
+                        onConfirm={revokeAccessToken}
+                      >
+                        <Button type='danger' icon={<IconDelete />}>
+                          {t('吊销令牌')}
+                        </Button>
+                      </Popconfirm>
+                    </Space>
                   </div>
                 </Card>
 

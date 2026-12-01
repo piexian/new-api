@@ -26,6 +26,7 @@ import type {
   DeleteAccountRequest,
   CheckinStatusResponse,
   CheckinResponse,
+  UserSessionItem,
 } from './types'
 
 // ============================================================================
@@ -97,7 +98,49 @@ export async function deleteUserAccount(
  * Generate/regenerate system access token
  */
 export async function generateAccessToken(): Promise<ApiResponse<string>> {
-  const res = await api.get('/api/user/token')
+  const res = await api.post('/api/user/token')
+  return res.data
+}
+
+/**
+ * Revoke current system access token
+ */
+export async function revokeAccessToken(): Promise<ApiResponse> {
+  const res = await api.delete('/api/user/token')
+  return res.data
+}
+
+/**
+ * List current user's browser sessions
+ */
+export async function getSelfSessions(
+  includeRevoked = false
+): Promise<ApiResponse<UserSessionItem[]>> {
+  const res = await api.get('/api/user/sessions', {
+    params: includeRevoked ? { include_revoked: 'true' } : undefined,
+  })
+  return res.data
+}
+
+/**
+ * Revoke one of the current user's sessions
+ */
+export async function revokeSelfSession(
+  sessionId: string
+): Promise<ApiResponse<{ revoked: boolean }>> {
+  const res = await api.delete(
+    `/api/user/sessions/${encodeURIComponent(sessionId)}`
+  )
+  return res.data
+}
+
+/**
+ * Revoke all other active sessions for the current user
+ */
+export async function revokeOtherSelfSessions(): Promise<
+  ApiResponse<{ revoked_count: number }>
+> {
+  const res = await api.post('/api/user/sessions/revoke_others')
   return res.data
 }
 

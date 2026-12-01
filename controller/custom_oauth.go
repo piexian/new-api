@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/oauth"
 	"github.com/gin-gonic/gin"
@@ -521,6 +522,10 @@ func GetUserOAuthBindingsByAdmin(c *gin.Context) {
 
 // UnbindCustomOAuth unbinds a custom OAuth provider from the current user
 func UnbindCustomOAuth(c *gin.Context) {
+	if c.GetBool("use_access_token") {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": i18n.T(c, i18n.MsgUnauthorized)})
+		return
+	}
 	userId := c.GetInt("id")
 	if userId == 0 {
 		common.ApiErrorMsg(c, "未登录")
@@ -538,6 +543,11 @@ func UnbindCustomOAuth(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	revokedSessions, _ := model.RevokeAllUserSessions(userId, c.GetString("session_id"), userId, "oauth_unbind")
+	recordUserSecurityAudit(c, userId, "user.oauth_unbind", map[string]interface{}{
+		"provider_id":      providerId,
+		"revoked_sessions": revokedSessions,
+	})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -576,6 +586,12 @@ func UnbindCustomOAuthByAdmin(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	revokedSessions, _ := model.RevokeAllUserSessions(userId, "", c.GetInt("id"), "admin_oauth_unbind")
+	recordManageAuditFor(c, userId, "user.oauth_unbind", map[string]interface{}{
+		"provider_id":      providerId,
+		"username":         targetUser.Username,
+		"revoked_sessions": revokedSessions,
+	})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

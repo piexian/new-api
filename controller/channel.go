@@ -1204,8 +1204,11 @@ func UpdateChannel(c *gin.Context) {
 	if proxyChanged {
 		service.InvalidateProxyClient(originProxy)
 	}
-	// 记录变更的字段名（语言无关的字段标识），密钥仅记录"已更换"绝不记录内容。
-	changedFields := make([]string, 0)
+	// 记录变更的字段名（语言无关的字段标识），密钥与敏感覆写字段仅记录字段名绝不记录明文。
+	changedFields := make([]string, 0, 12)
+	if channel.Name != originChannel.Name {
+		changedFields = append(changedFields, "name")
+	}
 	if channel.Models != originChannel.Models {
 		changedFields = append(changedFields, "models")
 	}
@@ -1220,6 +1223,36 @@ func UpdateChannel(c *gin.Context) {
 	}
 	if channel.Key != "" && channel.Key != originChannel.Key {
 		changedFields = append(changedFields, "key")
+	}
+	if channel.Status != originChannel.Status {
+		changedFields = append(changedFields, "status")
+	}
+	if !equalStringPtr(channel.Tag, originChannel.Tag) {
+		changedFields = append(changedFields, "tag")
+	}
+	if channel.Setting != originChannel.Setting {
+		changedFields = append(changedFields, "setting")
+	}
+	if !equalStringPtr(channel.HeaderOverride, originChannel.HeaderOverride) {
+		changedFields = append(changedFields, "header_override")
+	}
+	if !equalStringPtr(channel.ParamOverride, originChannel.ParamOverride) {
+		changedFields = append(changedFields, "param_override")
+	}
+	if channel.OtherSettings != originChannel.OtherSettings {
+		changedFields = append(changedFields, "settings")
+	}
+	if !equalStringPtr(channel.ModelMapping, originChannel.ModelMapping) {
+		changedFields = append(changedFields, "model_mapping")
+	}
+	if (channel.Priority == nil) != (originChannel.Priority == nil) || (channel.Priority != nil && *channel.Priority != *originChannel.Priority) {
+		changedFields = append(changedFields, "priority")
+	}
+	if (channel.Weight == nil) != (originChannel.Weight == nil) || (channel.Weight != nil && *channel.Weight != *originChannel.Weight) {
+		changedFields = append(changedFields, "weight")
+	}
+	if (channel.AutoBan == nil) != (originChannel.AutoBan == nil) || (channel.AutoBan != nil && *channel.AutoBan != *originChannel.AutoBan) {
+		changedFields = append(changedFields, "auto_ban")
 	}
 	recordManageAudit(c, "channel.update", map[string]interface{}{
 		"id":             channel.Id,
@@ -1851,14 +1884,22 @@ func ManageMultiKeys(c *gin.Context) {
 		return
 	}
 
-	// get_key_status 为只读查询，不记录审计；其余为修改操作，记录审计并跳过中间件兜底。
+	// get_key_status 为只读查询，不记录审计；其余修改操作在成功落库后由各分支记录审计。
 	if request.Action == "get_key_status" {
 		markAuditLogged(c)
-	} else {
-		recordManageAudit(c, "channel.multi_key_manage", map[string]interface{}{
+	}
+	auditMultiKeySuccess := func(extra map[string]interface{}) {
+		params := map[string]interface{}{
 			"action": request.Action,
 			"id":     channel.Id,
-		})
+		}
+		if request.KeyIndex != nil {
+			params["key_index"] = *request.KeyIndex
+		}
+		for k, v := range extra {
+			params[k] = v
+		}
+		recordManageAudit(c, "channel.multi_key_manage", params)
 	}
 
 	lock := model.GetChannelPollingLock(channel.Id)
@@ -2026,6 +2067,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		auditMultiKeySuccess(nil)
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": "密钥已禁用",
@@ -2071,6 +2113,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		auditMultiKeySuccess(nil)
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": "密钥已启用",
@@ -2096,6 +2139,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		auditMultiKeySuccess(map[string]interface{}{"enabled_count": enabledCount})
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": fmt.Sprintf("已启用 %d 个密钥", enabledCount),
@@ -2146,6 +2190,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		auditMultiKeySuccess(map[string]interface{}{"disabled_count": disabledCount})
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": fmt.Sprintf("已禁用 %d 个密钥", disabledCount),
@@ -2236,6 +2281,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		auditMultiKeySuccess(nil)
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": "密钥已删除",
@@ -2314,6 +2360,7 @@ func ManageMultiKeys(c *gin.Context) {
 		}
 
 		model.InitChannelCache()
+		auditMultiKeySuccess(map[string]interface{}{"deleted_count": deletedCount})
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"message": fmt.Sprintf("已删除 %d 个自动禁用的密钥", deletedCount),

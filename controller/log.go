@@ -195,11 +195,15 @@ func GetLogsSelfStat(c *gin.Context) {
 // TODO: remove this handler (and its route) once the classic frontend is removed.
 func DeleteHistoryLogs(c *gin.Context) {
 	targetTimestamp, _ := strconv.ParseInt(c.Query("target_timestamp"), 10, 64)
-	if targetTimestamp == 0 {
+	if targetTimestamp <= 0 {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": i18n.T(c, i18n.MsgTaskTargetTimestampRequired),
 		})
+		return
+	}
+	if targetTimestamp > common.GetTimestamp() {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
 	count, err := model.DeleteOldLog(c.Request.Context(), targetTimestamp, 100)
@@ -207,6 +211,10 @@ func DeleteHistoryLogs(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAudit(c, "log.clear", map[string]interface{}{
+		"target_timestamp": targetTimestamp,
+		"deleted_count":    count,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",

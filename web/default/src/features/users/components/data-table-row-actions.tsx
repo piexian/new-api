@@ -28,6 +28,7 @@ import {
   ShieldAlert,
   Link2,
   CreditCard,
+  MonitorSmartphone,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -68,6 +69,7 @@ import {
 import { DISABLE_REASON_MAX_LENGTH, getUserActionMessage } from '../lib'
 import type { User, ManageUserAction } from '../types'
 import { UserBindingDialog } from './dialogs/user-binding-dialog'
+import { UserSessionsDialog } from './dialogs/user-sessions-dialog'
 import { UserTokensDialog } from './user-tokens-dialog'
 import { useUsers } from './users-provider'
 
@@ -84,6 +86,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const [bindingDialogOpen, setBindingDialogOpen] = useState(false)
   const [subscriptionsDialogOpen, setSubscriptionsDialogOpen] = useState(false)
   const [tokensDialogOpen, setTokensDialogOpen] = useState(false)
+  const [sessionsDialogOpen, setSessionsDialogOpen] = useState(false)
   const [disableDialogOpen, setDisableDialogOpen] = useState(false)
   const [disableReason, setDisableReason] = useState(user.disable_reason || '')
   const [disableType, setDisableType] = useState<'permanent' | 'temporary'>(
@@ -272,6 +275,19 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           </DropdownMenuShortcut>
         </DropdownMenuItem>
 
+        <DropdownMenuItem
+          onSelect={(event) => {
+            event.preventDefault()
+            setSessionsDialogOpen(true)
+          }}
+          disabled={isRoot}
+        >
+          {t('Manage Sessions')}
+          <DropdownMenuShortcut>
+            <MonitorSmartphone size={16} />
+          </DropdownMenuShortcut>
+        </DropdownMenuItem>
+
         <DropdownMenuSeparator />
 
         <DropdownMenuItem
@@ -417,6 +433,12 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
       <UserTokensDialog
         open={tokensDialogOpen}
         onOpenChange={setTokensDialogOpen}
+        user={{ id: user.id, username: user.username }}
+      />
+
+      <UserSessionsDialog
+        open={sessionsDialogOpen}
+        onOpenChange={setSessionsDialogOpen}
         user={{ id: user.id, username: user.username }}
       />
     </div>

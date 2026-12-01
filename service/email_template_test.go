@@ -578,3 +578,26 @@ func TestLocalizeEmailVariableValuesTestMode(t *testing.T) {
 	localizeEmailVariableValues(enValues, i18n.LangEn)
 	assert.Equal(t, "Passive recovery", enValues["test_mode"])
 }
+
+func TestRedactEmailLogContentStripsSensitiveSecrets(t *testing.T) {
+	verifyHTML := `<p>Your code is <strong>948271</strong></p>`
+	redactedVerify := redactEmailLogContent(EmailTemplateEventVerification, verifyHTML, map[string]string{
+		"code": "948271",
+	})
+	assert.NotContains(t, redactedVerify, "948271")
+	assert.Contains(t, redactedVerify, "[REDACTED]")
+
+	resetURL := "https://example.com/reset?email=root@example.com&token=secret-token-xyz"
+	resetHTML := `<a href="https://example.com/reset?email=root@example.com&amp;token=secret-token-xyz">` + resetURL + `</a>`
+	redactedReset := redactEmailLogContent(EmailTemplateEventPasswordReset, resetHTML, map[string]string{
+		"reset_url": resetURL,
+	})
+	assert.NotContains(t, redactedReset, "secret-token-xyz")
+	assert.Contains(t, redactedReset, "[REDACTED]")
+
+	// Non-sensitive notification emails remain unredacted
+	noticeHTML := `<p>Order ORDER-123 completed</p>`
+	assert.Equal(t, noticeHTML, redactEmailLogContent(EmailTemplateEventTopUpSucceeded, noticeHTML, map[string]string{
+		"code": "ORDER-123",
+	}))
+}

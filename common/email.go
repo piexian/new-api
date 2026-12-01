@@ -95,13 +95,17 @@ func newSMTPClient(addr string) (*smtp.Client, error) {
 }
 
 func SendEmail(subject string, receiver string, content string) error {
+	return SendEmailWithLogContent(subject, receiver, content, content)
+}
+
+func SendEmailWithLogContent(subject string, receiver string, content string, logContent string) error {
 	startTime := time.Now()
 	provider := EmailProvider
 	if provider == "" {
 		provider = "smtp"
 	}
 	record := func(status string, err error) {
-		recordEmailLog(provider, receiver, subject, content, status, time.Since(startTime).Milliseconds(), err)
+		recordEmailLog(provider, receiver, subject, logContent, status, time.Since(startTime).Milliseconds(), err)
 	}
 
 	if err := CheckEmailDailyLimit(); err != nil {

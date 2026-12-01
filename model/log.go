@@ -291,6 +291,34 @@ func RecordLoginLog(userId int, username string, content string, ip string, requ
 	if err := LOG_DB.WithContext(ctx).Create(log).Error; err != nil {
 		common.SysError("failed to record login log: " + err.Error() + "; " + loginSuccessLogBackupJSON(log))
 	}
+	loginMethod, _ := other["login_method"].(string)
+	requestPath, _ := other["request_path"].(string)
+	var cfRay, peerIP string
+	if adminInfo, ok := other["admin_info"].(map[string]interface{}); ok {
+		cfRay, _ = adminInfo["cf_ray"].(string)
+		peerIP, _ = adminInfo["peer_ip"].(string)
+	}
+	RecordAuditEvent(AuditEvent{
+		CreatedAt:      log.CreatedAt,
+		Category:       AuditCategoryAuth,
+		Action:         "auth.login_success",
+		Outcome:        AuditOutcomeSuccess,
+		ActorUserId:    log.UserId,
+		ActorUsername:  log.Username,
+		AuthMethod:     loginMethod,
+		TargetUserId:   log.UserId,
+		TargetUsername: log.Username,
+		ResourceType:   "user",
+		ResourceId:     formatOptionalIntID(log.UserId),
+		IP:             log.Ip,
+		PeerIP:         peerIP,
+		CloudflareRay:  cfRay,
+		UserAgent:      log.UserAgent,
+		RequestId:      log.RequestId,
+		Path:           requestPath,
+		Summary:        log.Content,
+		Details:        EncodeAuditDetails(other),
+	})
 }
 
 // loginSuccessLogBackupJSON 返回成功登录日志的白名单备份：只包含可追查的字段，
@@ -323,6 +351,12 @@ func loginSuccessLogBackupJSON(log *Log) string {
 // RecordOperationAuditLog 记录管理和高危操作审计日志。userAgent 为操作者请求的
 // User-Agent；后台流程无请求上下文时传空串。
 func RecordOperationAuditLog(logUserId int, content string, ip string, action string, params map[string]interface{}, adminInfo map[string]interface{}, auditInfo map[string]interface{}, userAgent string) {
+	RecordOperationAuditLogWithRequestId(logUserId, content, ip, action, params, adminInfo, auditInfo, userAgent, "")
+}
+
+// RecordOperationAuditLogWithRequestId 同步写入管理/高危操作审计日志（带 500ms 超时与失败结构化备份），
+// 同时双写到只追加的 audit_events 表，保留完整 RequestId、目标用户与网络诊断信息。
+func RecordOperationAuditLogWithRequestId(logUserId int, content string, ip string, action string, params map[string]interface{}, adminInfo map[string]interface{}, auditInfo map[string]interface{}, userAgent string, requestId string) {
 	username, _ := GetUsernameById(logUserId, false)
 	other := map[string]interface{}{
 		"op": buildOpField(action, params),
@@ -333,19 +367,165 @@ func RecordOperationAuditLog(logUserId int, content string, ip string, action st
 	if len(auditInfo) > 0 {
 		other["audit_info"] = auditInfo
 	}
+	now := common.GetTimestamp()
 	log := &Log{
 		UserId:    logUserId,
 		Username:  username,
-		CreatedAt: common.GetTimestamp(),
+		CreatedAt: now,
 		Type:      LogTypeManage,
 		Content:   content,
-		Ip:        ip,
-		UserAgent: strings.TrimSpace(userAgent),
+		Ip:        truncateLoginAuditText(ip, loginAuditMaxIPLength),
+		UserAgent: truncateLoginAuditText(userAgent, loginAuditMaxUserAgentLength),
+		RequestId: truncateLoginAuditText(requestId, loginAuditMaxRequestIdLength),
 		Other:     common.MapToJsonStr(other),
 	}
-	if err := createLog(log); err != nil {
-		common.SysLog("failed to record operation audit log: " + err.Error())
+	ensureLogRequestId(log)
+	if LOG_DB != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), auditEventInsertTimeout)
+		err := LOG_DB.WithContext(ctx).Create(log).Error
+		cancel()
+		if err != nil {
+			common.SysError("failed to record operation audit log: " + err.Error() + "; " + loginSuccessLogBackupJSON(log))
+		}
 	}
+
+	category := AuditCategoryAdmin
+	if len(adminInfo) == 0 {
+		category = inferAuditCategory(action)
+	}
+	outcome := AuditOutcomeSuccess
+	var method, route, path, cfRay, peerIP, authMethod string
+	var httpStatus, actorRole, targetUserId int
+	if len(adminInfo) > 0 {
+		actorRole = extractIntFromMap(adminInfo, "admin_role")
+		authMethod, _ = adminInfo["auth_method"].(string)
+		cfRay, _ = adminInfo["cf_ray"].(string)
+		peerIP, _ = adminInfo["peer_ip"].(string)
+	}
+	if len(auditInfo) > 0 {
+		method, _ = auditInfo["method"].(string)
+		route, _ = auditInfo["route"].(string)
+		path, _ = auditInfo["path"].(string)
+		httpStatus = extractIntFromMap(auditInfo, "status")
+		if success, ok := auditInfo["success"].(bool); ok && !success {
+			outcome = AuditOutcomeFailure
+		}
+		if cfRay == "" {
+			cfRay, _ = auditInfo["cf_ray"].(string)
+		}
+		if peerIP == "" {
+			peerIP, _ = auditInfo["peer_ip"].(string)
+		}
+	}
+	if len(params) > 0 {
+		targetUserId = extractIntFromMap(params, "target_user_id")
+		if targetUserId == 0 {
+			targetUserId = extractIntFromMap(params, "user_id")
+		}
+	}
+	if targetUserId == 0 && len(adminInfo) == 0 {
+		targetUserId = logUserId
+	}
+	resourceType, resourceId := inferAuditResource(action, params, auditInfo, targetUserId)
+
+	RecordAuditEvent(AuditEvent{
+		CreatedAt:     now,
+		Category:      category,
+		Action:        action,
+		Outcome:       outcome,
+		ActorUserId:   logUserId,
+		ActorUsername: username,
+		ActorRole:     actorRole,
+		AuthMethod:    authMethod,
+		TargetUserId:  targetUserId,
+		ResourceType:  resourceType,
+		ResourceId:    resourceId,
+		IP:            log.Ip,
+		PeerIP:        peerIP,
+		CloudflareRay: cfRay,
+		UserAgent:     log.UserAgent,
+		RequestId:     log.RequestId,
+		Method:        method,
+		Route:         route,
+		Path:          path,
+		HttpStatus:    httpStatus,
+		Summary:       content,
+		Details:       EncodeAuditDetails(other),
+	})
+}
+
+func extractIntFromMap(m map[string]interface{}, key string) int {
+	if m == nil {
+		return 0
+	}
+	switch v := m[key].(type) {
+	case int:
+		return v
+	case int64:
+		return int(v)
+	case float64:
+		return int(v)
+	}
+	return 0
+}
+
+func inferAuditCategory(action string) string {
+	switch {
+	case strings.HasPrefix(action, "auth."):
+		return AuditCategoryAuth
+	case strings.HasPrefix(action, "token."), strings.HasPrefix(action, "access_token."), strings.HasPrefix(action, "channel.key"):
+		return AuditCategoryCredential
+	case strings.HasPrefix(action, "session."):
+		return AuditCategorySession
+	case strings.HasPrefix(action, "user.passkey"), strings.HasPrefix(action, "user.2fa"), strings.HasPrefix(action, "user.password"), strings.HasPrefix(action, "user.email"), strings.HasPrefix(action, "user.oauth"), strings.HasPrefix(action, "user.setting"), strings.HasPrefix(action, "user.self_delete"), strings.HasPrefix(action, "user.username"):
+		return AuditCategoryAccount
+	case strings.HasPrefix(action, "loan."), strings.HasPrefix(action, "topup."), strings.HasPrefix(action, "redemption."), strings.HasPrefix(action, "subscription."), strings.HasPrefix(action, "user.quota"), strings.HasPrefix(action, "user.aff"), strings.HasPrefix(action, "user.checkin"):
+		return AuditCategoryFinance
+	case strings.HasPrefix(action, "risk."), strings.HasPrefix(action, "ip_ban."):
+		return AuditCategoryRisk
+	case strings.HasPrefix(action, "data_access."):
+		return AuditCategoryDataAccess
+	default:
+		return AuditCategoryAdmin
+	}
+}
+
+func inferAuditResource(action string, params map[string]interface{}, auditInfo map[string]interface{}, targetUserId int) (string, string) {
+	if params != nil {
+		for _, pair := range [][2]string{
+			{"channel_id", "channel"},
+			{"token_id", "token"},
+			{"session_id", "session"},
+			{"redemption_id", "redemption"},
+			{"subscription_id", "subscription"},
+			{"plan_id", "subscription_plan"},
+			{"key", "option"},
+			{"trade_no", "topup"},
+			{"rule_id", "risk_rule"},
+		} {
+			if val, ok := params[pair[0]]; ok && val != nil {
+				str := strings.TrimSpace(fmt.Sprintf("%v", val))
+				if str != "" && str != "0" {
+					return pair[1], str
+				}
+			}
+		}
+	}
+	if auditInfo != nil {
+		if routeParams, ok := auditInfo["params"].(map[string]string); ok {
+			if id := strings.TrimSpace(routeParams["id"]); id != "" {
+				prefix := strings.Split(action, ".")[0]
+				if prefix == "" || prefix == "generic" {
+					prefix = "resource"
+				}
+				return prefix, id
+			}
+		}
+	}
+	if targetUserId > 0 {
+		return "user", fmt.Sprintf("%d", targetUserId)
+	}
+	return "", ""
 }
 
 func RecordChannelManageLog(channelId int, content string, adminInfo map[string]interface{}) {
@@ -931,9 +1111,15 @@ func SumUsedToken(logType int, startTimestamp int64, endTimestamp int64, modelNa
 	return token
 }
 
+// deletableHistoryLogTypes 限定常规历史日志清理仅可删除消费与错误日志，
+// 防止充值、管理审计、系统安全、退款与登录审计日志被连带擦除。
+var deletableHistoryLogTypes = []int{LogTypeConsume, LogTypeError}
+
 func CountOldLog(ctx context.Context, targetTimestamp int64) (int64, error) {
 	var total int64
-	if err := LOG_DB.WithContext(ctx).Model(&Log{}).Where("created_at < ?", targetTimestamp).Count(&total).Error; err != nil {
+	if err := LOG_DB.WithContext(ctx).Model(&Log{}).
+		Where("created_at < ? AND type IN ?", targetTimestamp, deletableHistoryLogTypes).
+		Count(&total).Error; err != nil {
 		return 0, err
 	}
 	return total, nil
@@ -948,10 +1134,6 @@ func DeleteOldLogBatch(ctx context.Context, targetTimestamp int64, limit int) (i
 	}
 
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
-		// ClickHouse DELETE is a heavy mutation that rewrites data parts, so
-		// per-batch mutations would be pathologically slow. Remove all matching
-		// rows in a single synchronous mutation regardless of limit; the reported
-		// count lets the caller's progress loop complete in one pass.
 		total, err := CountOldLog(ctx, targetTimestamp)
 		if err != nil {
 			return 0, err
@@ -960,15 +1142,18 @@ func DeleteOldLogBatch(ctx context.Context, targetTimestamp int64, limit int) (i
 			return 0, nil
 		}
 		if err := LOG_DB.WithContext(ctx).Exec(
-			"ALTER TABLE logs DELETE WHERE created_at < ? SETTINGS mutations_sync = 1",
-			targetTimestamp,
+			"ALTER TABLE logs DELETE WHERE created_at < ? AND type IN (?, ?) SETTINGS mutations_sync = 1",
+			targetTimestamp, LogTypeConsume, LogTypeError,
 		).Error; err != nil {
 			return 0, err
 		}
 		return total, nil
 	}
 
-	result := LOG_DB.WithContext(ctx).Where("created_at < ?", targetTimestamp).Limit(limit).Delete(&Log{})
+	result := LOG_DB.WithContext(ctx).
+		Where("created_at < ? AND type IN ?", targetTimestamp, deletableHistoryLogTypes).
+		Limit(limit).
+		Delete(&Log{})
 	if nil != result.Error {
 		return 0, result.Error
 	}

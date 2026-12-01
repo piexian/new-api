@@ -619,4 +619,8 @@ export const STATIC_I18N_KEYS = [
   'Captcha invalid',
   'Captcha verification failed',
   'Internal error',
+
+  // Audit events section
+  'Audit Events',
+  'Inspect append-only security and operation audit records',
 ] as const

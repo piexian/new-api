@@ -40,6 +40,7 @@ import { useTranslation } from 'react-i18next';
 // 导入子组件
 import UserInfoHeader from './personal/components/UserInfoHeader';
 import AccountManagement from './personal/cards/AccountManagement';
+import ActiveSessionsCard from './personal/cards/ActiveSessionsCard';
 import NotificationSettings from './personal/cards/NotificationSettings';
 import PreferencesSettings from './personal/cards/PreferencesSettings';
 import CheckinCalendar from './personal/cards/CheckinCalendar';
@@ -269,12 +270,23 @@ const PersonalSetting = () => {
   };
 
   const generateAccessToken = async () => {
-    const res = await API.get('/api/user/token');
+    const res = await API.post('/api/user/token');
     const { success, message, data } = res.data;
     if (success) {
       setSystemToken(data);
       await copy(data);
       showSuccess(t('令牌已重置并已复制到剪贴板'));
+    } else {
+      showError(message);
+    }
+  };
+
+  const revokeAccessToken = async () => {
+    const res = await API.delete('/api/user/token');
+    const { success, message } = res.data;
+    if (success) {
+      setSystemToken('');
+      showSuccess(t('访问令牌已吊销'));
     } else {
       showError(message);
     }
@@ -682,6 +694,7 @@ const PersonalSetting = () => {
                 setShowEmailBindModal={setShowEmailBindModal}
                 setShowWeChatBindModal={setShowWeChatBindModal}
                 generateAccessToken={generateAccessToken}
+                revokeAccessToken={revokeAccessToken}
                 handleSystemTokenClick={handleSystemTokenClick}
                 setShowChangePasswordModal={setShowChangePasswordModal}
                 setShowAccountDeleteModal={setShowAccountDeleteModal}
@@ -697,6 +710,11 @@ const PersonalSetting = () => {
                 onPasskeyRegister={handleRegisterPasskey}
                 onPasskeyDelete={handleRemovePasskey}
               />
+
+              {/* 活跃会话管理 */}
+              {!passwordRequired && (
+                <ActiveSessionsCard t={t} onSignOutCurrent={logout} />
+              )}
 
               {/* 偏好设置（语言等） */}
               {!passwordRequired && <PreferencesSettings t={t} />}

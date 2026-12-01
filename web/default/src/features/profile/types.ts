@@ -280,3 +280,27 @@ export interface CheckinResponse {
   /** Auto loan repayment deducted from the award, if any */
   loan_repay?: CheckinLoanRepay
 }
+
+/**
+ * Server-tracked browser session item
+ */
+export interface UserSessionItem {
+  id: number
+  session_id: string
+  user_id: number
+  login_method: string
+  created_ip: string
+  created_ua: string
+  last_ip: string
+  last_ua: string
+  ip_change_count: number
+  ua_change_count: number
+  created_at: number
+  last_seen_at: number
+  expires_at: number
+  revoked_at: number
+  revoked_reason: string
+  revoked_by: number
+  is_current: boolean
+  is_active: boolean
+}

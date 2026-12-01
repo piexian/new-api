@@ -397,14 +397,23 @@ func setupLoginSession(user *model.User, c *gin.Context) {
 		return
 	}
 	model.UpdateUserLastLoginAt(user.Id)
+	loginMethod := loginMethodFromContext(c)
+	userSession, err := model.CreateUserSession(user.Id, loginMethod, c.ClientIP(), c.Request.UserAgent())
+	if err != nil {
+		middleware.MarkLoginAuditError(c, model.LoginAuditStageSession, model.LoginAuditReasonSessionSaveFailed)
+		common.ApiErrorI18n(c, i18n.MsgUserSessionSaveFailed)
+		return
+	}
 	session := sessions.Default(c)
+	session.Set("session_id", userSession.SessionId)
 	session.Set("id", user.Id)
 	session.Set("username", user.Username)
 	session.Set("role", user.Role)
 	session.Set("status", user.Status)
 	session.Set("group", user.Group)
-	err := session.Save()
+	err = session.Save()
 	if err != nil {
+		_, _ = model.RevokeUserSession(userSession.SessionId, user.Id, user.Id, "session_save_failed")
 		// 会话存储故障属于内部错误，不计入凭证失败。
 		middleware.MarkLoginAuditError(c, model.LoginAuditStageSession, model.LoginAuditReasonSessionSaveFailed)
 		common.ApiErrorI18n(c, i18n.MsgUserSessionSaveFailed)
@@ -435,6 +444,29 @@ func setupLoginSession(user *model.User, c *gin.Context) {
 
 func Logout(c *gin.Context) {
 	session := sessions.Default(c)
+	sessionId, _ := session.Get("session_id").(string)
+	userId, _ := session.Get("id").(int)
+	username, _ := session.Get("username").(string)
+	if sessionId != "" && userId > 0 {
+		revoked, _ := model.RevokeUserSession(sessionId, userId, userId, "logout")
+		recordAuditEvent(c, model.AuditEvent{
+			Category:       model.AuditCategorySession,
+			Action:         "session.logout",
+			Outcome:        model.AuditOutcomeSuccess,
+			ActorUserId:    userId,
+			ActorUsername:  username,
+			AuthMethod:     "session",
+			TargetUserId:   userId,
+			TargetUsername: username,
+			ResourceType:   "session",
+			ResourceId:     sessionId,
+			Summary:        "User logged out",
+			Details: model.EncodeAuditDetails(map[string]interface{}{
+				"session_id": sessionId,
+				"revoked":    revoked,
+			}),
+		})
+	}
 	session.Clear()
 	err := session.Save()
 	if err != nil {
@@ -556,6 +588,26 @@ func Register(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgUserRegisterFailed)
 		return
 	}
+	if common.EmailVerificationEnabled && cleanUser.Email != "" {
+		common.DeleteKey(cleanUser.Email, common.EmailVerificationPurpose)
+	}
+	recordAuditEvent(c, model.AuditEvent{
+		Category:       model.AuditCategoryAccount,
+		Action:         "user.register",
+		Outcome:        model.AuditOutcomeSuccess,
+		ActorUserId:    insertedUser.Id,
+		ActorUsername:  insertedUser.Username,
+		ActorRole:      insertedUser.Role,
+		AuthMethod:     "password",
+		TargetUserId:   insertedUser.Id,
+		TargetUsername: insertedUser.Username,
+		ResourceType:   "user",
+		ResourceId:     strconv.Itoa(insertedUser.Id),
+		Summary:        fmt.Sprintf("User %s registered", insertedUser.Username),
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"email": insertedUser.Email,
+		}),
+	})
 	// 生成默认令牌
 	if constant.GenerateDefaultToken {
 		key, err := common.GenerateKey()
@@ -599,6 +651,7 @@ func GetAllUsers(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	sanitizeUsersForAdminResponse(users)
 
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(users)
@@ -614,6 +667,7 @@ func SearchUsers(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	sanitizeUsersForAdminResponse(users)
 
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(users)
@@ -626,12 +680,53 @@ func getUserListQuery(c *gin.Context) model.UserListQuery {
 	if !common.IsValidateRole(role) || role == common.RoleGuestUser {
 		role = 0
 	}
+	maxRole := 0
+	if myRole := c.GetInt("role"); myRole > 0 && myRole < common.RoleRootUser {
+		maxRole = myRole
+	}
 	return model.UserListQuery{
 		Keyword:    c.Query("keyword"),
 		Group:      c.Query("group"),
 		Status:     c.Query("status"),
 		Role:       role,
+		MaxRole:    maxRole,
 		QuotaOrder: c.Query("quota_order"),
+	}
+}
+
+func sanitizeUsersForAdminResponse(users []*model.User) {
+	for _, user := range users {
+		sanitizeUserForAdminResponse(user)
+	}
+}
+
+func sanitizeUserForAdminResponse(user *model.User) {
+	if user == nil || strings.TrimSpace(user.Setting) == "" {
+		return
+	}
+	setting := user.GetSetting()
+	changed := false
+	if strings.TrimSpace(setting.WebhookSecret) != "" {
+		setting.WebhookSecret = "[REDACTED]"
+		changed = true
+	}
+	if strings.TrimSpace(setting.GotifyToken) != "" {
+		setting.GotifyToken = "[REDACTED]"
+		changed = true
+	}
+	if strings.TrimSpace(setting.BarkUrl) != "" {
+		setting.BarkUrl = "[REDACTED]"
+		changed = true
+	}
+	if strings.TrimSpace(setting.WebhookUrl) != "" {
+		setting.WebhookUrl = "[REDACTED]"
+		changed = true
+	}
+	if !changed {
+		return
+	}
+	if raw, err := common.Marshal(setting); err == nil {
+		user.Setting = string(raw)
 	}
 }
 
@@ -655,6 +750,7 @@ func GetUser(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgUserNoPermissionSameLevel)
 		return
 	}
+	sanitizeUserForAdminResponse(user)
 	user.AdminPermissions = authz.Capabilities(user.Id, user.Role)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -665,12 +761,17 @@ func GetUser(c *gin.Context) {
 }
 
 func GenerateAccessToken(c *gin.Context) {
+	if c.GetBool("use_access_token") {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": i18n.T(c, i18n.MsgUnauthorized)})
+		return
+	}
 	id := c.GetInt("id")
 	user, err := model.GetUserById(id, true)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	hadPrevious := user.AccessToken != nil && strings.TrimSpace(*user.AccessToken) != ""
 	// get rand int 28-32
 	randI := common.GetRandomInt(4)
 	key, err := common.GenerateRandomKey(29 + randI)
@@ -681,7 +782,7 @@ func GenerateAccessToken(c *gin.Context) {
 	}
 	user.SetAccessToken(key)
 
-	if model.DB.Where("access_token = ?", user.AccessToken).First(user).RowsAffected != 0 {
+	if model.DB.Where("access_token = ?", user.AccessToken).First(&model.User{}).RowsAffected != 0 {
 		common.ApiErrorI18n(c, i18n.MsgUuidDuplicate)
 		return
 	}
@@ -690,6 +791,9 @@ func GenerateAccessToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordUserSecurityAudit(c, id, "access_token.generate", map[string]interface{}{
+		"rotated": hadPrevious,
+	})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -697,6 +801,19 @@ func GenerateAccessToken(c *gin.Context) {
 		"data":    user.AccessToken,
 	})
 	return
+}
+
+func RevokeAccessToken(c *gin.Context) {
+	id := c.GetInt("id")
+	if err := model.ClearUserAccessToken(id); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	recordUserSecurityAudit(c, id, "access_token.revoke", nil)
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+	})
 }
 
 type TransferAffQuotaRequest struct {
@@ -714,6 +831,8 @@ func TransferAffQuota(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	beforeAffQuota := user.AffQuota
+	beforeQuota := user.Quota
 	tran := TransferAffQuotaRequest{}
 	if err := c.ShouldBindJSON(&tran); err != nil {
 		common.ApiError(c, err)
@@ -724,6 +843,13 @@ func TransferAffQuota(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgUserTransferFailed, map[string]any{"Error": err.Error()})
 		return
 	}
+	recordUserSecurityAudit(c, id, "user.aff_transfer", map[string]interface{}{
+		"quota":            logger.LogQuota(tran.Quota),
+		"aff_quota_before": logger.LogQuota(beforeAffQuota),
+		"aff_quota_after":  logger.LogQuota(beforeAffQuota - tran.Quota),
+		"quota_before":     logger.LogQuota(beforeQuota),
+		"quota_after":      logger.LogQuota(beforeQuota + tran.Quota),
+	})
 	common.ApiSuccessI18n(c, i18n.MsgUserTransferSuccess, nil)
 }
 
@@ -1124,10 +1250,40 @@ func UpdateUser(c *gin.Context) {
 	if err := model.InvalidateUserCache(updatedUser.Id); err != nil {
 		common.SysLog(fmt.Sprintf("failed to invalidate user cache for user %d: %s", updatedUser.Id, err.Error()))
 	}
-	recordManageAuditFor(c, updatedUser.Id, "user.update", map[string]interface{}{
-		"username": originUser.Username,
-		"id":       updatedUser.Id,
-	})
+	var revokedSessions int64
+	if updatePassword {
+		revokedSessions, _ = model.RevokeAllUserSessions(updatedUser.Id, "", c.GetInt("id"), "admin_password_reset")
+		_ = model.ClearUserAccessToken(updatedUser.Id)
+	}
+	changedFields := make([]string, 0, 6)
+	auditParams := map[string]interface{}{
+		"username":       originUser.Username,
+		"id":             updatedUser.Id,
+		"password_reset": updatePassword,
+		"authz_touched":  authzTouched,
+	}
+	if updatedUser.Username != originUser.Username {
+		changedFields = append(changedFields, "username")
+		auditParams["username_from"] = originUser.Username
+		auditParams["username_to"] = updatedUser.Username
+	}
+	if updatedUser.Group != originUser.Group {
+		changedFields = append(changedFields, "group")
+		auditParams["group_from"] = originUser.Group
+		auditParams["group_to"] = updatedUser.Group
+	}
+	if updatePassword {
+		changedFields = append(changedFields, "password")
+		auditParams["revoked_sessions"] = revokedSessions
+	}
+	if authzTouched {
+		changedFields = append(changedFields, "admin_permissions")
+		auditParams["admin_permissions"] = updatedUser.AdminPermissions
+	}
+	if len(changedFields) > 0 {
+		auditParams["changed_fields"] = changedFields
+	}
+	recordManageAuditFor(c, updatedUser.Id, "user.update", auditParams)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -1164,10 +1320,12 @@ func AdminClearUserBinding(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	revokedSessions, _ := model.RevokeAllUserSessions(user.Id, "", c.GetInt("id"), "admin_binding_clear")
 
 	recordManageAuditFor(c, user.Id, "user.binding_clear", map[string]interface{}{
-		"bindingType": bindingType,
-		"username":    user.Username,
+		"bindingType":      bindingType,
+		"username":         user.Username,
+		"revoked_sessions": revokedSessions,
 	})
 
 	c.JSON(http.StatusOK, gin.H{
@@ -1353,6 +1511,20 @@ func UpdateSelf(c *gin.Context) {
 			model.LogTypeSystem,
 			fmt.Sprintf("用户自助修改用户名: %s -> %s", currentUser.Username, cleanUser.Username),
 		)
+		recordAuditEvent(c, model.AuditEvent{
+			Category:       model.AuditCategoryAccount,
+			Action:         "user.username_change",
+			Outcome:        model.AuditOutcomeSuccess,
+			TargetUserId:   cleanUser.Id,
+			TargetUsername: cleanUser.Username,
+			ResourceType:   "user",
+			ResourceId:     strconv.Itoa(cleanUser.Id),
+			Summary:        fmt.Sprintf("Username changed from %s to %s", currentUser.Username, cleanUser.Username),
+			Details: model.EncodeAuditDetails(map[string]interface{}{
+				"from": currentUser.Username,
+				"to":   cleanUser.Username,
+			}),
+		})
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -1382,6 +1554,8 @@ func DeleteUser(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	_, _ = model.RevokeAllUserSessions(id, "", c.GetInt("id"), "admin_hard_delete")
+	_ = model.InvalidateUserTokensCache(id)
 	recordManageAuditFor(c, originUser.Id, "user.delete", map[string]interface{}{
 		"username": originUser.Username,
 		"id":       originUser.Id,
@@ -1394,19 +1568,37 @@ func DeleteUser(c *gin.Context) {
 }
 
 func DeleteSelf(c *gin.Context) {
+	if c.GetBool("use_access_token") {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": i18n.T(c, i18n.MsgUnauthorized)})
+		return
+	}
 	id := c.GetInt("id")
-	user, _ := model.GetUserById(id, false)
+	user, err := model.GetUserById(id, false)
+	if err != nil || user == nil {
+		common.ApiError(c, err)
+		return
+	}
 
 	if user.Role == common.RoleRootUser {
 		common.ApiErrorI18n(c, i18n.MsgUserCannotDeleteRootUser)
 		return
 	}
 
-	err := model.DeleteUserById(id)
+	err = model.DeleteUserById(id)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	_, _ = model.RevokeAllUserSessions(id, "", id, "self_delete")
+	_ = model.ClearUserAccessToken(id)
+	_ = model.InvalidateUserTokensCache(id)
+	session := sessions.Default(c)
+	session.Clear()
+	_ = session.Save()
+
+	recordUserSecurityAudit(c, id, "user.self_delete", map[string]interface{}{
+		"username": user.Username,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -1527,6 +1719,7 @@ func ManageUser(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgUserNoPermissionHigherLevel)
 		return
 	}
+	oldRole := user.Role
 	didDisableTransition := false
 	didEnableTransition := false
 	switch req.Action {
@@ -1592,6 +1785,7 @@ func ManageUser(c *gin.Context) {
 		}
 		user.Role = common.RoleCommonUser
 	case "add_quota":
+		beforeQuota := user.Quota
 		switch req.Mode {
 		case "add":
 			if req.Value <= 0 {
@@ -1604,7 +1798,9 @@ func ManageUser(c *gin.Context) {
 			}
 			common.ResetQuotaNotificationSendLocks(user.Id, service.BillingSourceWallet, 0)
 			recordManageAuditFor(c, user.Id, "user.quota_add", map[string]interface{}{
-				"quota": logger.LogQuota(req.Value),
+				"quota":      logger.LogQuota(req.Value),
+				"from_quota": logger.LogQuota(beforeQuota),
+				"to_quota":   logger.LogQuota(beforeQuota + req.Value),
 			})
 		case "subtract":
 			if req.Value <= 0 {
@@ -1616,10 +1812,12 @@ func ManageUser(c *gin.Context) {
 				return
 			}
 			recordManageAuditFor(c, user.Id, "user.quota_subtract", map[string]interface{}{
-				"quota": logger.LogQuota(req.Value),
+				"quota":      logger.LogQuota(req.Value),
+				"from_quota": logger.LogQuota(beforeQuota),
+				"to_quota":   logger.LogQuota(beforeQuota - req.Value),
 			})
 		case "override":
-			oldQuota := user.Quota
+			oldQuota := beforeQuota
 			if err := model.DB.Model(&model.User{}).Where("id = ?", user.Id).Update("quota", req.Value).Error; err != nil {
 				common.ApiError(c, err)
 				return
@@ -1702,19 +1900,42 @@ func ManageUser(c *gin.Context) {
 			common.SysLog(fmt.Sprintf("failed to invalidate user cache for user %d: %s", user.Id, err.Error()))
 		}
 	}
-	// 权限或状态变化后同步失效该用户的全部令牌缓存。
+	// 权限或状态变化后同步失效该用户的全部令牌缓存与会话。
 	if req.Action == "disable" || req.Action == "enable" || req.Action == "promote" || req.Action == "demote" {
 		if err := model.InvalidateUserTokensCache(user.Id); err != nil {
 			common.SysLog(fmt.Sprintf("failed to invalidate tokens cache for user %d: %s", user.Id, err.Error()))
 		}
 	}
-	recordManageAuditFor(c, user.Id, "user.manage", map[string]interface{}{
+	if req.Action == "demote" {
+		if err := authz.ClearUserAuthorization(user.Id); err != nil {
+			common.SysLog(fmt.Sprintf("failed to clear authz overrides for demoted user %d: %s", user.Id, err.Error()))
+		} else {
+			_ = authz.ReloadPolicy()
+		}
+	}
+	var revokedSessions int64
+	if req.Action == "disable" || req.Action == "delete" || req.Action == "demote" {
+		revokedSessions, _ = model.RevokeAllUserSessions(user.Id, "", c.GetInt("id"), "admin_"+req.Action)
+		_ = model.ClearUserAccessToken(user.Id)
+	}
+	manageParams := map[string]interface{}{
 		"action":           req.Action,
 		"username":         user.Username,
 		"id":               user.Id,
 		"duration_minutes": req.DurationMinutes,
 		"disabled_until":   user.DisabledUntil,
-	})
+	}
+	if req.Action == "disable" && user.DisableReason != "" {
+		manageParams["disable_reason"] = user.DisableReason
+	}
+	if req.Action == "promote" || req.Action == "demote" {
+		manageParams["old_role"] = oldRole
+		manageParams["new_role"] = user.Role
+	}
+	if revokedSessions > 0 {
+		manageParams["revoked_sessions"] = revokedSessions
+	}
+	recordManageAuditFor(c, user.Id, "user.manage", manageParams)
 	if didDisableTransition {
 		service.NotifyAccountDisabled(user)
 	}
@@ -1740,7 +1961,51 @@ type emailBindRequest struct {
 	Code  string `json:"code"`
 }
 
+// resolveActiveSessionUser 校验浏览器会话（含服务端 UserSession 状态与账号启用状态），
+// 供未挂 UserAuth 的邮箱/OAuth 绑定接口复用，防止未登录 panic 或封禁账号继续改绑。
+func resolveActiveSessionUser(c *gin.Context) (*model.User, bool) {
+	session := sessions.Default(c)
+	id, ok := session.Get("id").(int)
+	if !ok || id <= 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"success": false,
+			"message": common.TranslateMessage(c, i18n.MsgAuthNotLoggedIn),
+		})
+		return nil, false
+	}
+	sessionId, _ := session.Get("session_id").(string)
+	if _, valid, _ := model.ValidateAndTouchUserSession(
+		sessionId, id, c.ClientIP(), c.GetHeader("User-Agent"),
+		auditPeerIP(c), auditCloudflareRay(c), c.GetString(common.RequestIdKey),
+	); !valid {
+		session.Clear()
+		_ = session.Save()
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"success": false,
+			"message": common.TranslateMessage(c, i18n.MsgAuthNotLoggedIn),
+		})
+		return nil, false
+	}
+	user := &model.User{Id: id}
+	if err := user.FillUserById(); err != nil {
+		common.ApiError(c, err)
+		return nil, false
+	}
+	if !refreshExpiredUserBan(c, user) {
+		return nil, false
+	}
+	if user.Status != common.UserStatusEnabled {
+		apiDisabledUser(c, user)
+		return nil, false
+	}
+	return user, true
+}
+
 func EmailBind(c *gin.Context) {
+	user, ok := resolveActiveSessionUser(c)
+	if !ok {
+		return
+	}
 	var req emailBindRequest
 	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
 		common.ApiError(c, errors.New("invalid request body"))
@@ -1761,17 +2026,8 @@ func EmailBind(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgUserVerificationCodeError)
 		return
 	}
-	session := sessions.Default(c)
-	id := session.Get("id")
-	user := model.User{
-		Id: id.(int),
-	}
-	err := user.FillUserById()
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	if err := model.BindEmailToUser(&user, email); err != nil {
+	oldEmail := user.Email
+	if err := model.BindEmailToUser(user, email); err != nil {
 		if errors.Is(err, model.ErrEmailAlreadyTaken) {
 			common.ApiErrorI18n(c, i18n.MsgUserEmailAlreadyTaken)
 			return
@@ -1779,6 +2035,11 @@ func EmailBind(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	common.DeleteKey(email, common.EmailVerificationPurpose)
+	recordUserSecurityAudit(c, user.Id, "user.email_bind", map[string]interface{}{
+		"old_email": oldEmail,
+		"new_email": email,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -1878,6 +2139,10 @@ func TopUp(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordUserSecurityAudit(c, id, "redemption.use", map[string]interface{}{
+		"purchase_mode": req.PurchaseMode,
+		"quota":         logger.LogQuota(result.Quota),
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -1917,19 +2182,35 @@ func UpdateUserSetting(c *gin.Context) {
 		return
 	}
 	existingSettings := user.GetSetting()
+	oldNotifyEmail := existingSettings.NotificationEmail
+	oldNotifyType := existingSettings.NotifyType
+	oldRecordIpLog := existingSettings.RecordIpLog
+
+	if c.GetBool("use_access_token") {
+		if req.NotificationsEnabled != nil || req.NotificationCategories != nil ||
+			req.NotificationEmail != oldNotifyEmail || req.QuotaWarningType != oldNotifyType {
+			c.JSON(http.StatusForbidden, gin.H{"success": false, "message": i18n.T(c, i18n.MsgUnauthorized)})
+			return
+		}
+	}
 	if req.NotificationsEnabled != nil {
 		existingSettings.NotificationsEnabled = req.NotificationsEnabled
 	}
 	if req.NotificationCategories != nil {
-		for category := range req.NotificationCategories {
+		sanitizedCategories := make(map[string]bool, len(req.NotificationCategories))
+		for category, enabled := range req.NotificationCategories {
 			switch category {
-			case "quota", "topup", "subscription", "security", "system":
+			case "quota", "topup", "subscription", "system":
+				sanitizedCategories[category] = enabled
+			case "security":
+				// 安全告警类邮件不允许自助静默关闭，防止账号被盗后屏蔽封禁/异常告警。
+				sanitizedCategories[category] = true
 			default:
 				common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 				return
 			}
 		}
-		existingSettings.NotificationCategories = req.NotificationCategories
+		existingSettings.NotificationCategories = sanitizedCategories
 	}
 
 	if existingSettings.NotificationsEnabled == nil || *existingSettings.NotificationsEnabled {
@@ -2069,6 +2350,16 @@ func UpdateUserSetting(c *gin.Context) {
 	if err := model.UpdateUserSetting(user.Id, settings); err != nil {
 		common.ApiErrorI18n(c, i18n.MsgUpdateFailed)
 		return
+	}
+	if settings.NotificationEmail != oldNotifyEmail || settings.NotifyType != oldNotifyType || settings.RecordIpLog != oldRecordIpLog || req.NotificationsEnabled != nil || req.NotificationCategories != nil {
+		recordUserSecurityAudit(c, user.Id, "user.setting_update", map[string]interface{}{
+			"notify_type_from":        oldNotifyType,
+			"notify_type_to":          settings.NotifyType,
+			"notification_email_from": oldNotifyEmail,
+			"notification_email_to":   settings.NotificationEmail,
+			"record_ip_log_from":      oldRecordIpLog,
+			"record_ip_log_to":        settings.RecordIpLog,
+		})
 	}
 
 	common.ApiSuccessI18n(c, i18n.MsgSettingSaved, nil)

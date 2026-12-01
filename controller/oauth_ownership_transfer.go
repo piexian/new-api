@@ -353,6 +353,21 @@ func ConfirmOAuthOwnershipTransfer(c *gin.Context) {
 		return
 	}
 	if !common.VerifyCodeWithKey(claimed.PairKey, request.Code, common.OAuthOwnershipTransferPurpose) {
+		recordAuditEvent(c, model.AuditEvent{
+			Category:     model.AuditCategoryAccount,
+			Action:       "user.oauth_ownership_confirm",
+			Outcome:      model.AuditOutcomeFailure,
+			TargetUserId: claimed.TargetUserId,
+			ResourceType: "oauth_ownership_transfer",
+			ResourceId:   fmt.Sprintf("%d", claimed.Id),
+			Summary:      "OAuth ownership transfer confirmation failed: invalid code",
+			Details: model.EncodeAuditDetails(map[string]interface{}{
+				"provider":         claimed.ProviderName,
+				"previous_user_id": claimed.PreviousUserId,
+				"target_user_id":   claimed.TargetUserId,
+				"mode":             claimed.Mode,
+			}),
+		})
 		rejected, rejectErr := model.RejectOAuthOwnershipTransferAttempt(claimed.Id, now)
 		if rejectErr != nil {
 			common.ApiError(c, rejectErr)
@@ -393,10 +408,31 @@ func ConfirmOAuthOwnershipTransfer(c *gin.Context) {
 	if err := model.InvalidateUserTokensCache(result.PreviousUser.Id); err != nil {
 		common.SysLog(fmt.Sprintf("failed to invalidate previous OAuth ownership token cache for user %d: %s", result.PreviousUser.Id, err.Error()))
 	}
+	_, _ = model.RevokeAllUserSessions(result.PreviousUser.Id, "", result.TargetUser.Id, "oauth_ownership_transfer")
+	_ = model.ClearUserAccessToken(result.PreviousUser.Id)
 	if err := model.InvalidateUserCache(result.TargetUser.Id); err != nil {
 		common.SysLog(fmt.Sprintf("failed to invalidate OAuth ownership target cache for user %d: %s", result.TargetUser.Id, err.Error()))
 	}
 	common.SysLog(fmt.Sprintf("[OAuth] ownership transferred: provider=%q provider_user_id=%q email=%q previous_user_id=%d target_user_id=%d", result.Challenge.ProviderName, result.Challenge.ProviderUserId, result.Challenge.Email, result.PreviousUser.Id, result.TargetUser.Id))
+	recordAuditEvent(c, model.AuditEvent{
+		Category:       model.AuditCategoryAccount,
+		Action:         "user.oauth_ownership_confirm",
+		Outcome:        model.AuditOutcomeSuccess,
+		ActorUserId:    result.TargetUser.Id,
+		ActorUsername:  result.TargetUser.Username,
+		TargetUserId:   result.PreviousUser.Id,
+		TargetUsername: result.PreviousUser.Username,
+		ResourceType:   "oauth_ownership_transfer",
+		ResourceId:     fmt.Sprintf("%d", result.Challenge.Id),
+		Summary:        fmt.Sprintf("OAuth ownership transferred from user #%d to #%d (%s)", result.PreviousUser.Id, result.TargetUser.Id, result.Challenge.ProviderName),
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"provider":         result.Challenge.ProviderName,
+			"mode":             result.Challenge.Mode,
+			"email":            result.Challenge.Email,
+			"previous_user_id": result.PreviousUser.Id,
+			"target_user_id":   result.TargetUser.Id,
+		}),
+	})
 
 	if result.Challenge.Mode == model.OAuthOwnershipTransferModeBind {
 		c.JSON(http.StatusOK, gin.H{

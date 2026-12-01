@@ -13,7 +13,6 @@ import (
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 
-	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 )
 
@@ -163,14 +162,8 @@ func WeChatBind(c *gin.Context) {
 		})
 		return
 	}
-	session := sessions.Default(c)
-	id := session.Get("id")
-	user := model.User{
-		Id: id.(int),
-	}
-	err = user.FillUserById()
-	if err != nil {
-		common.ApiError(c, err)
+	user, ok := resolveActiveSessionUser(c)
+	if !ok {
 		return
 	}
 	user.WeChatId = wechatId
@@ -179,6 +172,9 @@ func WeChatBind(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordUserSecurityAudit(c, user.Id, "user.oauth_bind", map[string]interface{}{
+		"provider": "wechat",
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",

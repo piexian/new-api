@@ -33,6 +33,7 @@ import ResetPasskeyModal from './modals/ResetPasskeyModal';
 import ResetTwoFAModal from './modals/ResetTwoFAModal';
 import UserSubscriptionsModal from './modals/UserSubscriptionsModal';
 import UserTokensModal from './modals/UserTokensModal';
+import UserSessionsModal from './modals/UserSessionsModal';
 
 const UsersTable = (usersData) => {
   const {
@@ -69,6 +70,7 @@ const UsersTable = (usersData) => {
   const [showUserSubscriptionsModal, setShowUserSubscriptionsModal] =
     useState(false);
   const [showUserTokensModal, setShowUserTokensModal] = useState(false);
+  const [showUserSessionsModal, setShowUserSessionsModal] = useState(false);
 
   // Modal handlers
   const showPromoteUserModal = (user) => {
@@ -113,6 +115,11 @@ const UsersTable = (usersData) => {
   const showUserTokensUserModal = (user) => {
     setModalUser(user);
     setShowUserTokensModal(true);
+  };
+
+  const showUserSessionsUserModal = (user) => {
+    setModalUser(user);
+    setShowUserSessionsModal(true);
   };
 
   // Modal confirm handlers
@@ -168,6 +175,7 @@ const UsersTable = (usersData) => {
       showResetTwoFAModal: showResetTwoFAUserModal,
       showUserSubscriptionsModal: showUserSubscriptionsUserModal,
       showUserTokensModal: showUserTokensUserModal,
+      showUserSessionsModal: showUserSessionsUserModal,
     });
   }, [
     t,
@@ -180,6 +188,7 @@ const UsersTable = (usersData) => {
     showResetPasskeyUserModal,
     showResetTwoFAUserModal,
     showUserTokensUserModal,
+    showUserSessionsUserModal,
     showUserSubscriptionsUserModal,
   ]);
 
@@ -301,6 +310,13 @@ const UsersTable = (usersData) => {
         user={modalUser}
         t={t}
         onSuccess={() => refresh?.()}
+      />
+
+      <UserSessionsModal
+        visible={showUserSessionsModal}
+        onCancel={() => setShowUserSessionsModal(false)}
+        user={modalUser}
+        t={t}
       />
     </>
   );

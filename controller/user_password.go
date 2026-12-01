@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -47,11 +48,30 @@ func UpdateSelfPassword(c *gin.Context) {
 		respondPasswordError(c, err)
 		return
 	}
+	currentSessionID := c.GetString("session_id")
+	revokedSessions, _ := model.RevokeAllUserSessions(userID, currentSessionID, userID, "password_change")
+	_ = model.ClearUserAccessToken(userID)
+
 	// 保留密码变更审计日志（不出现密码内容）
 	content := "用户自助修改密码"
+	action := "user.password_change"
 	if !hasBefore {
 		content = "用户自助设置密码"
+		action = "user.password_set"
 	}
 	model.RecordLog(userID, model.LogTypeSystem, content)
+	recordAuditEvent(c, model.AuditEvent{
+		Category:     model.AuditCategoryAccount,
+		Action:       action,
+		Outcome:      model.AuditOutcomeSuccess,
+		TargetUserId: userID,
+		ResourceType: "user",
+		ResourceId:   strconv.Itoa(userID),
+		Summary:      content,
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"has_before":       hasBefore,
+			"revoked_sessions": revokedSessions,
+		}),
+	})
 	common.ApiSuccess(c, gin.H{"has_password": true})
 }

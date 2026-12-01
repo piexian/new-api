@@ -360,8 +360,46 @@ func RecordLoginSecurityEvents(ctx context.Context, events []LoginAuditEvent) (i
 			return persisted, err
 		}
 		persisted++
+		recordLoginSecurityAuditEvent(ctx, event)
 	}
 	return persisted, nil
+}
+
+func recordLoginSecurityAuditEvent(ctx context.Context, event LoginAuditEvent) {
+	if auditDB() == nil {
+		return
+	}
+	auditAction := "auth.login_" + event.Outcome
+	if event.LoginMethod != "" {
+		auditAction = "auth." + event.LoginMethod + "_" + event.Outcome
+	}
+	_ = RecordAuditEventContext(ctx, AuditEvent{
+		CreatedAt:      event.CreatedAt,
+		Category:       AuditCategoryAuth,
+		Action:         auditAction,
+		Outcome:        event.Outcome,
+		AuthMethod:     event.LoginMethod,
+		TargetUserId:   event.TargetUserId,
+		TargetUsername: event.TargetUsername,
+		ResourceType:   "user",
+		ResourceId:     formatOptionalIntID(event.TargetUserId),
+		IP:             event.IP,
+		PeerIP:         event.PeerIP,
+		CloudflareRay:  event.CloudflareRay,
+		UserAgent:      event.UserAgent,
+		RequestId:      event.RequestId,
+		Method:         "POST",
+		Path:           event.RequestPath,
+		Summary:        loginAuditContent(event),
+		Details:        EncodeAuditDetails(event.otherMap()),
+	})
+}
+
+func formatOptionalIntID(id int) string {
+	if id <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d", id)
 }
 
 func newLoginSecurityLog(event LoginAuditEvent) *Log {

@@ -179,6 +179,8 @@ func UpdatePasskeyDomains(c *gin.Context) {
 			"legacy_rp_ids": request.Values["passkey.legacy_rp_ids"],
 			"origins":       request.Values["passkey.origins"],
 		})
+	} else {
+		markAuditLogged(c)
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": "", "data": change})
 }
@@ -552,17 +554,46 @@ func UpdateOption(c *gin.Context) {
 		})
 		return
 	}
-	err = model.UpdateOption(option.Key, option.Value.(string))
+	common.OptionMapRWMutex.RLock()
+	oldVal := common.OptionMap[option.Key]
+	common.OptionMapRWMutex.RUnlock()
+	newVal := option.Value.(string)
+
+	err = model.UpdateOption(option.Key, newVal)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	// 出于安全考虑只记录被修改的配置项名称，不记录配置值（可能含密钥等敏感信息）。
-	recordManageAudit(c, "option.update", map[string]interface{}{
+	auditParams := map[string]interface{}{
 		"key": option.Key,
-	})
+	}
+	if isSensitiveOptionKey(option.Key) {
+		auditParams["sensitive"] = true
+	} else {
+		auditParams["old_value"] = truncateAuditOptionValue(oldVal, 256)
+		auditParams["new_value"] = truncateAuditOptionValue(newVal, 256)
+	}
+	recordManageAudit(c, "option.update", auditParams)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
 	})
+}
+
+func isSensitiveOptionKey(key string) bool {
+	lower := strings.ToLower(strings.TrimSpace(key))
+	for _, token := range []string{"secret", "token", "password", "apikey", "api_key", "private_key", "key"} {
+		if strings.HasSuffix(lower, token) || strings.Contains(lower, "secret") || strings.Contains(lower, "password") || strings.Contains(lower, "token") {
+			return true
+		}
+	}
+	return false
+}
+
+func truncateAuditOptionValue(val string, maxRunes int) string {
+	runes := []rune(val)
+	if len(runes) <= maxRunes {
+		return val
+	}
+	return string(runes[:maxRunes]) + "..."
 }

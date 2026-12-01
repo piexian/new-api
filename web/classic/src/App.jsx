@@ -73,6 +73,7 @@ import TopUp from './pages/TopUp';
 import InviteRewards from './pages/InviteRewards';
 import Log from './pages/Log';
 import EmailLog from './pages/EmailLog';
+import AuditEvents from './pages/AuditEvents';
 import Chat from './pages/Chat';
 import Chat2Link from './pages/Chat2Link';
 import Midjourney from './pages/Midjourney';
@@ -538,10 +539,18 @@ function App() {
             path='/console/email-log'
             element={routeGuard(
               '/console/email-log',
-              <AdminRoute>
+              <RootRoute>
                 <EmailLog />
-              </AdminRoute>,
+              </RootRoute>,
             )}
+          />
+          <Route
+            path='/console/audit-events'
+            element={
+              <AdminRoute>
+                <AuditEvents />
+              </AdminRoute>
+            }
           />
           <Route
             path='/console'

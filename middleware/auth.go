@@ -162,6 +162,7 @@ func authHelper(c *gin.Context, minRole int) {
 			disabledUntil = user.DisabledUntil
 			useAccessToken = true
 		} else {
+			recordAuthFailureAudit(c, "auth.access_token_invalid", model.AuditOutcomeFailure, 0, "", "Invalid access token")
 			c.JSON(http.StatusOK, gin.H{
 				"success": false,
 				"message": common.TranslateMessage(c, i18n.MsgAuthAccessTokenInvalid),
@@ -228,6 +229,7 @@ func authHelper(c *gin.Context, minRole int) {
 		return
 	}
 	if id != apiUserId {
+		recordAuthFailureAudit(c, "auth.user_id_mismatch", model.AuditOutcomeBlocked, id, username, fmt.Sprintf("New-Api-User mismatch: header=%d, auth=%d", apiUserId, id))
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"success": false,
 			"message": common.TranslateMessage(c, i18n.MsgAuthUserIdMismatch),
@@ -236,7 +238,22 @@ func authHelper(c *gin.Context, minRole int) {
 		return
 	}
 
+	sessionId := ""
 	if !useAccessToken {
+		sessionId, _ = session.Get("session_id").(string)
+		if _, valid, _ := model.ValidateAndTouchUserSession(
+			sessionId, id, c.ClientIP(), c.GetHeader("User-Agent"),
+			loginAuditPeerIP(c), loginAuditCloudflareRay(c), c.GetString(common.RequestIdKey),
+		); !valid {
+			session.Clear()
+			_ = session.Save()
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"success": false,
+				"message": common.TranslateMessage(c, i18n.MsgAuthNotLoggedIn),
+			})
+			c.Abort()
+			return
+		}
 		userCache, err := model.GetUserCache(id)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -277,6 +294,7 @@ func authHelper(c *gin.Context, minRole int) {
 		return
 	}
 	if role < minRole {
+		recordAuthFailureAudit(c, "auth.insufficient_privilege", model.AuditOutcomeBlocked, id, username, fmt.Sprintf("Insufficient privilege: role=%d, required=%d", role, minRole))
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": common.TranslateMessage(c, i18n.MsgAuthInsufficientPrivilege),
@@ -300,6 +318,9 @@ func authHelper(c *gin.Context, minRole int) {
 	c.Set("group", group)
 	c.Set("user_group", group)
 	c.Set("use_access_token", useAccessToken)
+	if sessionId != "" {
+		c.Set("session_id", sessionId)
+	}
 
 	// 未设置登录密码的用户（第三方注册等）只能访问自身信息与设置密码接口
 	if !requireUserPassword(c, id) {
@@ -313,10 +334,11 @@ func authHelper(c *gin.Context, minRole int) {
 	if minRole >= common.RoleAdminUser {
 		auditWriter = beginAdminAudit(c)
 	}
+	defer func() {
+		finishAdminAudit(c, auditWriter)
+	}()
 
 	c.Next()
-
-	finishAdminAudit(c, auditWriter)
 }
 
 func TryUserAuth() func(c *gin.Context) {
@@ -324,6 +346,16 @@ func TryUserAuth() func(c *gin.Context) {
 		session := sessions.Default(c)
 		id, ok := session.Get("id").(int)
 		if !ok || id <= 0 {
+			c.Next()
+			return
+		}
+		sessionId, _ := session.Get("session_id").(string)
+		if _, valid, _ := model.ValidateAndTouchUserSession(
+			sessionId, id, c.ClientIP(), c.GetHeader("User-Agent"),
+			loginAuditPeerIP(c), loginAuditCloudflareRay(c), c.GetString(common.RequestIdKey),
+		); !valid {
+			session.Clear()
+			_ = session.Save()
 			c.Next()
 			return
 		}
@@ -340,9 +372,42 @@ func TryUserAuth() func(c *gin.Context) {
 			c.Set("role", user.Role)
 			c.Set("group", user.Group)
 			c.Set("user_group", user.Group)
+			c.Set("session_id", sessionId)
 		}
 		c.Next()
 	}
+}
+
+func recordAuthFailureAudit(c *gin.Context, action, outcome string, actorId int, actorUsername string, summary string) {
+	if c == nil {
+		return
+	}
+	method := ""
+	path := ""
+	if c.Request != nil {
+		method = c.Request.Method
+		if c.Request.URL != nil {
+			path = c.Request.URL.Path
+		}
+	}
+	model.RecordAuditEvent(model.AuditEvent{
+		Category:      model.AuditCategoryAuth,
+		Action:        action,
+		Outcome:       outcome,
+		ActorUserId:   actorId,
+		ActorUsername: actorUsername,
+		AuthMethod:    auditAuthMethod(c),
+		TargetUserId:  actorId,
+		IP:            c.ClientIP(),
+		PeerIP:        loginAuditPeerIP(c),
+		CloudflareRay: loginAuditCloudflareRay(c),
+		UserAgent:     c.GetHeader("User-Agent"),
+		RequestId:     c.GetString(common.RequestIdKey),
+		Method:        method,
+		Route:         c.FullPath(),
+		Path:          path,
+		Summary:       summary,
+	})
 }
 
 func UserAuth() func(c *gin.Context) {

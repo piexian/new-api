@@ -151,6 +151,19 @@ func GetTokenKey(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordAuditEvent(c, model.AuditEvent{
+		Category:     model.AuditCategoryCredential,
+		Action:       "token.key_view",
+		Outcome:      model.AuditOutcomeSuccess,
+		TargetUserId: userId,
+		ResourceType: "token",
+		ResourceId:   strconv.Itoa(token.Id),
+		Summary:      fmt.Sprintf("Viewed plaintext API key for token #%d (%s)", token.Id, token.Name),
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"token_id":   token.Id,
+			"token_name": token.Name,
+		}),
+	})
 	common.ApiSuccess(c, gin.H{
 		"key": token.GetFullKey(),
 	})
@@ -277,6 +290,15 @@ func AddToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordUserSecurityAudit(c, cleanToken.UserId, "token.create", map[string]interface{}{
+		"token_id":             cleanToken.Id,
+		"token_name":           cleanToken.Name,
+		"group":                cleanToken.Group,
+		"unlimited_quota":      cleanToken.UnlimitedQuota,
+		"remain_quota":         cleanToken.RemainQuota,
+		"model_limits_enabled": cleanToken.ModelLimitsEnabled,
+		"allow_ips_set":        cleanToken.AllowIps != nil && strings.TrimSpace(*cleanToken.AllowIps) != "",
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -291,6 +313,9 @@ func DeleteToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordUserSecurityAudit(c, userId, "token.delete", map[string]interface{}{
+		"token_id": id,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -337,6 +362,17 @@ func UpdateToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordUserSecurityAudit(c, userId, "token.update", map[string]interface{}{
+		"token_id":             cleanToken.Id,
+		"token_name":           cleanToken.Name,
+		"status_only":          statusOnly != "",
+		"status":               cleanToken.Status,
+		"group":                cleanToken.Group,
+		"unlimited_quota":      cleanToken.UnlimitedQuota,
+		"remain_quota":         cleanToken.RemainQuota,
+		"model_limits_enabled": cleanToken.ModelLimitsEnabled,
+		"allow_ips_set":        cleanToken.AllowIps != nil && strings.TrimSpace(*cleanToken.AllowIps) != "",
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -356,6 +392,19 @@ func AdminGetUserTokens(c *gin.Context) {
 		return
 	}
 	total, _ := model.CountUserTokens(user.Id)
+	recordAuditEvent(c, model.AuditEvent{
+		Category:       model.AuditCategoryDataAccess,
+		Action:         "data_access.user_tokens_view",
+		Outcome:        model.AuditOutcomeSuccess,
+		TargetUserId:   user.Id,
+		TargetUsername: user.Username,
+		ResourceType:   "token",
+		Summary:        fmt.Sprintf("Viewed token list for user %s (#%d)", user.Username, user.Id),
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"returned_count": len(tokens),
+			"total":          total,
+		}),
+	})
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(buildMaskedTokenResponses(tokens))
 	common.ApiSuccess(c, pageInfo)
@@ -375,6 +424,16 @@ func AdminGetUserToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordAuditEvent(c, model.AuditEvent{
+		Category:       model.AuditCategoryDataAccess,
+		Action:         "data_access.user_token_view",
+		Outcome:        model.AuditOutcomeSuccess,
+		TargetUserId:   user.Id,
+		TargetUsername: user.Username,
+		ResourceType:   "token",
+		ResourceId:     strconv.Itoa(token.Id),
+		Summary:        fmt.Sprintf("Viewed token #%d (%s) for user %s (#%d)", token.Id, token.Name, user.Username, user.Id),
+	})
 	common.ApiSuccess(c, buildMaskedTokenResponse(token))
 }
 
@@ -430,6 +489,15 @@ func AdminAddUserToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAuditFor(c, user.Id, "user.token_create", map[string]interface{}{
+		"username":             user.Username,
+		"token_id":             cleanToken.Id,
+		"token_name":           cleanToken.Name,
+		"group":                cleanToken.Group,
+		"unlimited_quota":      cleanToken.UnlimitedQuota,
+		"remain_quota":         cleanToken.RemainQuota,
+		"model_limits_enabled": cleanToken.ModelLimitsEnabled,
+	})
 	common.ApiSuccess(c, buildMaskedTokenResponse(&cleanToken))
 }
 
@@ -483,6 +551,17 @@ func AdminUpdateUserToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAuditFor(c, user.Id, "user.token_update", map[string]interface{}{
+		"username":             user.Username,
+		"token_id":             cleanToken.Id,
+		"token_name":           cleanToken.Name,
+		"status_only":          statusOnly != "",
+		"status":               cleanToken.Status,
+		"group":                cleanToken.Group,
+		"unlimited_quota":      cleanToken.UnlimitedQuota,
+		"remain_quota":         cleanToken.RemainQuota,
+		"model_limits_enabled": cleanToken.ModelLimitsEnabled,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -503,6 +582,10 @@ func AdminDeleteUserToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAuditFor(c, user.Id, "user.token_delete", map[string]interface{}{
+		"username": user.Username,
+		"token_id": tokenId,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -525,6 +608,10 @@ func DeleteTokenBatch(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordUserSecurityAudit(c, userId, "token.batch_delete", map[string]interface{}{
+		"token_ids":     tokenBatch.Ids,
+		"deleted_count": count,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -549,8 +636,23 @@ func GetTokenKeysBatch(c *gin.Context) {
 		return
 	}
 	keysMap := make(map[int]string)
+	returnedIds := make([]int, 0, len(tokens))
 	for _, t := range tokens {
 		keysMap[t.Id] = t.GetFullKey()
+		returnedIds = append(returnedIds, t.Id)
 	}
+	recordAuditEvent(c, model.AuditEvent{
+		Category:     model.AuditCategoryCredential,
+		Action:       "token.batch_key_view",
+		Outcome:      model.AuditOutcomeSuccess,
+		TargetUserId: userId,
+		ResourceType: "token",
+		Summary:      fmt.Sprintf("Batch viewed %d plaintext API key(s)", len(returnedIds)),
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"requested_ids":  tokenBatch.Ids,
+			"returned_ids":   returnedIds,
+			"returned_count": len(returnedIds),
+		}),
+	})
 	common.ApiSuccess(c, gin.H{"keys": keysMap})
 }

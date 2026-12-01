@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -351,6 +352,7 @@ func SendEmailVerification(c *gin.Context) {
 			})
 			return
 		}
+		common.DeleteKey(email, common.EmailVerificationPurpose)
 		release()
 		common.ApiError(c, err)
 		return
@@ -430,6 +432,7 @@ func SendPasswordResetEmail(c *gin.Context) {
 				"valid_minutes": fmt.Sprintf("%d", common.VerificationValidMinutes),
 			},
 		); err != nil {
+			common.DeleteKey(email, common.PasswordResetPurpose)
 			release()
 			logger.LogError(c.Request.Context(), fmt.Sprintf("failed to send password reset email to %s: %s", email, err.Error()))
 		}
@@ -463,6 +466,18 @@ func ResetPassword(c *gin.Context) {
 		return
 	}
 	if !common.VerifyCodeWithKey(req.Email, req.Token, common.PasswordResetPurpose) {
+		recordAuditEvent(c, model.AuditEvent{
+			Category:     model.AuditCategoryAccount,
+			Action:       "user.password_reset",
+			Outcome:      model.AuditOutcomeFailure,
+			AuthMethod:   "public",
+			ResourceType: "user",
+			Summary:      "Password reset failed: invalid or expired reset token",
+			Details: model.EncodeAuditDetails(map[string]interface{}{
+				"email":  req.Email,
+				"reason": "invalid_token",
+			}),
+		})
 		common.ApiErrorI18n(c, i18n.MsgUserPasswordResetLinkInvalid)
 		return
 	}
@@ -471,7 +486,7 @@ func ResetPassword(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	err = model.ResetUserPasswordByEmail(req.Email, password)
+	user, err := model.ResetUserPasswordByEmailWithUser(req.Email, password)
 	if err != nil {
 		if errors.Is(err, model.ErrEmailNotFound) || errors.Is(err, model.ErrEmailAmbiguous) {
 			common.ApiErrorI18n(c, i18n.MsgUserPasswordResetLinkInvalid)
@@ -485,6 +500,27 @@ func ResetPassword(c *gin.Context) {
 		return
 	}
 	common.DeleteKey(req.Email, common.PasswordResetPurpose)
+	revokedSessions, _ := model.RevokeAllUserSessions(user.Id, "", user.Id, "password_reset")
+	model.RecordLog(user.Id, model.LogTypeSystem, "用户通过邮箱重置密码")
+	recordAuditEvent(c, model.AuditEvent{
+		Category:       model.AuditCategoryAccount,
+		Action:         "user.password_reset",
+		Outcome:        model.AuditOutcomeSuccess,
+		ActorUserId:    user.Id,
+		ActorUsername:  user.Username,
+		ActorRole:      user.Role,
+		AuthMethod:     "email_reset",
+		TargetUserId:   user.Id,
+		TargetUsername: user.Username,
+		ResourceType:   "user",
+		ResourceId:     strconv.Itoa(user.Id),
+		Summary:        "User reset password via email",
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"email":                req.Email,
+			"revoked_sessions":     revokedSessions,
+			"access_token_cleared": true,
+		}),
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",

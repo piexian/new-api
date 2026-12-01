@@ -162,6 +162,12 @@ func PollZcodeStartPlanAuth(c *gin.Context) {
 		clearZcodeStartPlanAuthSession(c, ch.Id)
 		model.InitChannelCache()
 		service.ResetProxyClientCache()
+		recordManageAudit(c, "channel.key_update", map[string]interface{}{
+			"channel_id":   ch.Id,
+			"channel_name": ch.Name,
+			"provider":     provider,
+			"source":       "zcode_start_plan_oauth",
+		})
 
 		data := gin.H{
 			"status":    "ready",

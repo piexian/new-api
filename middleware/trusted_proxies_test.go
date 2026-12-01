@@ -111,3 +111,60 @@ func TestConfigureTrustedProxies(t *testing.T) {
 		})
 	}
 }
+
+func TestConfigureTrustedProxyHeaders(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("default ignores spoofed EO-Connecting-IP from trusted proxy", func(t *testing.T) {
+		t.Setenv("TRUSTED_PROXIES", "127.0.0.1")
+		t.Setenv("TRUSTED_PROXY_HEADERS", "")
+		engine := gin.New()
+		if err := ConfigureTrustedProxies(engine); err != nil {
+			t.Fatalf("ConfigureTrustedProxies() unexpected error: %v", err)
+		}
+		var clientIP string
+		engine.GET("/", func(c *gin.Context) {
+			clientIP = c.ClientIP()
+			c.Status(http.StatusNoContent)
+		})
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = "127.0.0.1:12345"
+		req.Header.Set("EO-Connecting-IP", "10.0.0.1")
+		req.Header.Set("X-Forwarded-For", "198.51.100.77")
+		engine.ServeHTTP(httptest.NewRecorder(), req)
+		if clientIP != "198.51.100.77" {
+			t.Fatalf("ClientIP() = %q, want 198.51.100.77", clientIP)
+		}
+	})
+
+	t.Run("explicit TRUSTED_PROXY_HEADERS enables CF-Connecting-IP", func(t *testing.T) {
+		t.Setenv("TRUSTED_PROXIES", "127.0.0.1")
+		t.Setenv("TRUSTED_PROXY_HEADERS", "CF-Connecting-IP, X-Forwarded-For")
+		engine := gin.New()
+		if err := ConfigureTrustedProxies(engine); err != nil {
+			t.Fatalf("ConfigureTrustedProxies() unexpected error: %v", err)
+		}
+		var clientIP string
+		engine.GET("/", func(c *gin.Context) {
+			clientIP = c.ClientIP()
+			c.Status(http.StatusNoContent)
+		})
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = "127.0.0.1:12345"
+		req.Header.Set("CF-Connecting-IP", "203.0.113.55")
+		req.Header.Set("X-Forwarded-For", "198.51.100.77")
+		engine.ServeHTTP(httptest.NewRecorder(), req)
+		if clientIP != "203.0.113.55" {
+			t.Fatalf("ClientIP() = %q, want 203.0.113.55", clientIP)
+		}
+	})
+
+	t.Run("rejects malformed TRUSTED_PROXY_HEADERS", func(t *testing.T) {
+		t.Setenv("TRUSTED_PROXIES", "127.0.0.1")
+		t.Setenv("TRUSTED_PROXY_HEADERS", "Bad Header")
+		engine := gin.New()
+		if err := ConfigureTrustedProxies(engine); err == nil {
+			t.Fatal("expected error for malformed TRUSTED_PROXY_HEADERS")
+		}
+	})
+}

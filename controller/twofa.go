@@ -34,6 +34,10 @@ type Setup2FAResponse struct {
 
 // Setup2FA 初始化2FA设置
 func Setup2FA(c *gin.Context) {
+	if c.GetBool("use_access_token") {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "AccessToken 不可用于修改两步验证设置"})
+		return
+	}
 	userId := c.GetInt("id")
 
 	// 检查用户是否已经启用2FA
@@ -124,6 +128,7 @@ func Setup2FA(c *gin.Context) {
 
 	// 记录操作日志
 	model.RecordLog(userId, model.LogTypeSystem, "开始设置两步验证")
+	recordUserSecurityAudit(c, userId, "user.2fa_setup", nil)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -138,6 +143,10 @@ func Setup2FA(c *gin.Context) {
 
 // Enable2FA 启用2FA
 func Enable2FA(c *gin.Context) {
+	if c.GetBool("use_access_token") {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "AccessToken 不可用于修改两步验证设置"})
+		return
+	}
 	var req Setup2FARequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusOK, gin.H{
@@ -193,9 +202,13 @@ func Enable2FA(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	revokedSessions, _ := model.RevokeAllUserSessions(userId, c.GetString("session_id"), userId, "2fa_enabled")
 
 	// 记录操作日志
 	model.RecordLog(userId, model.LogTypeSystem, "成功启用两步验证")
+	recordUserSecurityAudit(c, userId, "user.2fa_enable", map[string]interface{}{
+		"revoked_sessions": revokedSessions,
+	})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -205,6 +218,10 @@ func Enable2FA(c *gin.Context) {
 
 // Disable2FA 禁用2FA
 func Disable2FA(c *gin.Context) {
+	if c.GetBool("use_access_token") {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "AccessToken 不可用于修改两步验证设置"})
+		return
+	}
 	var req Verify2FARequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusOK, gin.H{
@@ -265,9 +282,13 @@ func Disable2FA(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	revokedSessions, _ := model.RevokeAllUserSessions(userId, c.GetString("session_id"), userId, "2fa_disabled")
 
 	// 记录操作日志
 	model.RecordLog(userId, model.LogTypeSystem, "禁用两步验证")
+	recordUserSecurityAudit(c, userId, "user.2fa_disable", map[string]interface{}{
+		"revoked_sessions": revokedSessions,
+	})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -313,6 +334,10 @@ func Get2FAStatus(c *gin.Context) {
 
 // RegenerateBackupCodes 重新生成备用码
 func RegenerateBackupCodes(c *gin.Context) {
+	if c.GetBool("use_access_token") {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "AccessToken 不可用于修改两步验证设置"})
+		return
+	}
 	var req Verify2FARequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusOK, gin.H{
@@ -386,7 +411,11 @@ func RegenerateBackupCodes(c *gin.Context) {
 	}
 
 	// 记录操作日志
+	revokedSessions, _ := model.RevokeAllUserSessions(userId, c.GetString("session_id"), userId, "2fa_backup_codes_regenerated")
 	model.RecordLog(userId, model.LogTypeSystem, "重新生成两步验证备用码")
+	recordUserSecurityAudit(c, userId, "user.2fa_backup_codes", map[string]interface{}{
+		"revoked_sessions": revokedSessions,
+	})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -573,7 +602,11 @@ func AdminDisable2FA(c *gin.Context) {
 		return
 	}
 
-	recordManageAuditFor(c, userId, "user.2fa_disable", nil)
+	revokedSessions, _ := model.RevokeAllUserSessions(userId, "", c.GetInt("id"), "admin_2fa_disable")
+	recordManageAuditFor(c, userId, "user.2fa_disable", map[string]interface{}{
+		"username":         targetUser.Username,
+		"revoked_sessions": revokedSessions,
+	})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

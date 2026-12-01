@@ -52,7 +52,7 @@ func setupLoginAuditControllerTest(t *testing.T, failingSession bool) (*gin.Engi
 
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "login.db")), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.TwoFA{}, &model.TwoFABackupCode{}, &model.Log{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.AuditEvent{}, &model.TwoFA{}, &model.TwoFABackupCode{}, &model.Log{}))
 
 	previousDB, previousLogDB := model.DB, model.LOG_DB
 	model.DB, model.LOG_DB = db, db

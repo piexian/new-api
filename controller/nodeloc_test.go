@@ -30,7 +30,7 @@ func setupNodeLocController(t *testing.T) {
 	t.Helper()
 	require.NoError(t, newapii18n.Init())
 	db := setupUserSelfControllerTestDB(t)
-	require.NoError(t, db.AutoMigrate(&model.Option{}, &model.PasskeyCredential{}))
+	require.NoError(t, db.AutoMigrate(&model.Option{}, &model.PasskeyCredential{}, &model.UserSession{}, &model.AuditEvent{}))
 	oldSettings := *system_setting.GetNodeLocSettings()
 	oldAddress := system_setting.ServerAddress
 	oldOptions := common.OptionMap
@@ -120,17 +120,23 @@ func TestNodeLocAccountLifecycle(t *testing.T) {
 	common.RegisterEnabled = true
 
 	// 已有账号绑定新身份，随后其他账号不能再绑定同一身份。
+	occupiedSession, err := model.CreateUserSession(occupied.Id, "password", "127.0.0.1", "Mozilla/5.0 (Test Browser)")
+	require.NoError(t, err)
 	bindSession := freshSession()
 	bindSession["id"] = occupied.Id
 	bindSession["username"] = occupied.Username
+	bindSession["session_id"] = occupiedSession.SessionId
 	_, res = nodeLocCallback(t, "state=valid&code=code", bindSession)
 	require.Equal(t, true, res["success"], res)
 	require.Equal(t, "bind", res["data"].(map[string]any)["action"])
 	require.NoError(t, model.DB.First(&occupied, occupied.Id).Error)
 	require.Equal(t, "124", occupied.NodeLocId)
+	userSession, err := model.CreateUserSession(user.Id, "nodeloc", "127.0.0.1", "Mozilla/5.0 (Test Browser)")
+	require.NoError(t, err)
 	conflict := freshSession()
 	conflict["id"] = user.Id
 	conflict["username"] = user.Username
+	conflict["session_id"] = userSession.SessionId
 	_, res = nodeLocCallback(t, "state=valid&code=code", conflict)
 	require.Equal(t, false, res["success"])
 

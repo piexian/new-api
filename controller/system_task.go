@@ -15,11 +15,15 @@ import (
 func CreateLogCleanupSystemTask(c *gin.Context) {
 	language := resolveRequestLogLanguage(c)
 	targetTimestamp, _ := strconv.ParseInt(c.Query("target_timestamp"), 10, 64)
-	if targetTimestamp == 0 {
+	if targetTimestamp <= 0 {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": i18n.T(c, i18n.MsgTaskTargetTimestampRequired),
 		})
+		return
+	}
+	if targetTimestamp > common.GetTimestamp() {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
 
@@ -28,6 +32,10 @@ func CreateLogCleanupSystemTask(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordManageAudit(c, "log.cleanup_task", map[string]interface{}{
+		"target_timestamp": targetTimestamp,
+		"task_id":          task.TaskID,
+	})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

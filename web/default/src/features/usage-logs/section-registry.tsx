@@ -43,6 +43,12 @@ const USAGE_LOGS_SECTIONS = [
     descriptionKey: 'View email delivery status for outbound messages',
     build: () => null, // Content is rendered directly in the page component
   },
+  {
+    id: 'audit',
+    titleKey: 'Audit Events',
+    descriptionKey: 'Inspect append-only security and operation audit records',
+    build: () => null, // Content is rendered directly in the page component
+  },
 ] as const
 
 export type UsageLogsSectionId = (typeof USAGE_LOGS_SECTIONS)[number]['id']

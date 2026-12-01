@@ -39,6 +39,8 @@ const classicRouteMap: ClassicRouteMap[] = [
   { from: '/channels', to: '/console/channel' },
   { from: '/models', to: '/console/models' },
   { from: '/playground', to: '/console/playground' },
+  { from: '/usage-logs/audit', to: '/console/audit-events' },
+  { from: '/usage-logs/email', to: '/console/email-log' },
   { from: '/usage-logs', to: '/console/log' },
   { from: '/users', to: '/console/user' },
   { from: '/ip-bans', to: '/console/ip_ban' },

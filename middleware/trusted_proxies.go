@@ -19,12 +19,19 @@ var defaultTrustedProxyCIDRs = []string{
 	"fc00::/7",
 }
 
-// ConfigureTrustedProxies controls which direct peers may supply client IP
-// forwarding headers used by Gin's ClientIP method.
+var defaultTrustedProxyHeaders = []string{
+	"X-Forwarded-For",
+	"X-Real-IP",
+}
+
+// ConfigureTrustedProxies controls which direct peers and forwarding headers
+// may supply client IPs used by Gin's ClientIP method.
 func ConfigureTrustedProxies(engine *gin.Engine) error {
-	// 优先读 EO-Connecting-IP：EdgeOne 回源经 CF 隧道时，XFF 最右侧是 EO 节点 IP，
-	// 真实客户端 IP 只在 EO-Connecting-IP 里；直连 CF 的流量无此头，自动回退 XFF
-	engine.RemoteIPHeaders = []string{"EO-Connecting-IP", "X-Forwarded-For", "X-Real-IP"}
+	headers, err := parseTrustedProxyHeaders(os.Getenv("TRUSTED_PROXY_HEADERS"))
+	if err != nil {
+		return err
+	}
+	engine.RemoteIPHeaders = headers
 
 	rawTrustedProxies := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES"))
 	if rawTrustedProxies == "" {
@@ -56,4 +63,35 @@ func ConfigureTrustedProxies(engine *gin.Engine) error {
 		return fmt.Errorf("invalid TRUSTED_PROXIES: %w", err)
 	}
 	return nil
+}
+
+func parseTrustedProxyHeaders(raw string) ([]string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		headers := make([]string, len(defaultTrustedProxyHeaders))
+		copy(headers, defaultTrustedProxyHeaders)
+		return headers, nil
+	}
+	parts := strings.Split(trimmed, ",")
+	headers := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, part := range parts {
+		header := strings.TrimSpace(part)
+		if header == "" {
+			continue
+		}
+		if strings.ContainsAny(header, " \t\r\n:") {
+			return nil, fmt.Errorf("invalid TRUSTED_PROXY_HEADERS header %q", header)
+		}
+		lower := strings.ToLower(header)
+		if _, exists := seen[lower]; exists {
+			continue
+		}
+		seen[lower] = struct{}{}
+		headers = append(headers, header)
+	}
+	if len(headers) == 0 {
+		return nil, errors.New("TRUSTED_PROXY_HEADERS does not contain any header name")
+	}
+	return headers, nil
 }

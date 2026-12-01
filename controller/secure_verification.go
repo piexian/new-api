@@ -121,6 +121,15 @@ func UniversalVerify(c *gin.Context) {
 	}
 
 	if !verified {
+		recordAuditEvent(c, model.AuditEvent{
+			Category:     model.AuditCategoryAuth,
+			Action:       "user.secure_verify",
+			Outcome:      model.AuditOutcomeFailure,
+			TargetUserId: userId,
+			ResourceType: "user",
+			Summary:      fmt.Sprintf("Secure verification failed (%s)", verifyMethod),
+			Details:      model.EncodeAuditDetails(map[string]interface{}{"method": verifyMethod}),
+		})
 		common.ApiError(c, fmt.Errorf("验证失败，请检查验证码"))
 		return
 	}
@@ -134,6 +143,15 @@ func UniversalVerify(c *gin.Context) {
 
 	// 记录日志
 	model.RecordLog(userId, model.LogTypeSystem, fmt.Sprintf("通用安全验证成功 (验证方式: %s)", verifyMethod))
+	recordAuditEvent(c, model.AuditEvent{
+		Category:     model.AuditCategoryAuth,
+		Action:       "user.secure_verify",
+		Outcome:      model.AuditOutcomeSuccess,
+		TargetUserId: userId,
+		ResourceType: "user",
+		Summary:      fmt.Sprintf("Secure verification succeeded (%s)", verifyMethod),
+		Details:      model.EncodeAuditDetails(map[string]interface{}{"method": verifyMethod}),
+	})
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

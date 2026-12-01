@@ -20,6 +20,8 @@ import { api } from '@/lib/api'
 
 import { buildQueryParams } from './lib/query-params'
 import type {
+  GetAuditEventsParams,
+  GetAuditEventsResponse,
   GetLogsParams,
   GetLogsResponse,
   GetLogStatsParams,
@@ -122,5 +124,16 @@ export const getAllEmailLogs = (params: GetEmailLogsParams) =>
 
 export async function getEmailLog(id: number): Promise<GetEmailLogResponse> {
   const res = await api.get(`/api/log/email/${id}`)
+  return res.data
+}
+
+// ============================================================================
+// Audit Events API
+// ============================================================================
+
+export async function getAuditEvents(
+  params: GetAuditEventsParams = {}
+): Promise<GetAuditEventsResponse> {
+  const res = await api.get('/api/audit-events/', { params })
   return res.data
 }

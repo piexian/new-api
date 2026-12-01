@@ -37,7 +37,7 @@ func setupChannelStatusControllerTestDB(t *testing.T) *gorm.DB {
 	common.MemoryCacheEnabled = false
 	common.RedisEnabled = false
 	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
-	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.User{}, &model.Log{}))
+	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.User{}, &model.UserSession{}, &model.AuditEvent{}, &model.Log{}))
 
 	t.Cleanup(func() {
 		sqlDB, err := db.DB()

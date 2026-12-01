@@ -24,9 +24,10 @@ import { SectionPageLayout } from '@/components/layout'
 import type { NavGroup } from '@/components/layout/types'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CacheStatsDialog } from '@/features/system-settings/general/channel-affinity/cache-stats-dialog'
-import { useIsAdmin } from '@/hooks/use-admin'
+import { useIsAdmin, useIsRoot } from '@/hooks/use-admin'
 import { useSidebarConfig } from '@/hooks/use-sidebar-config'
 
+import { AuditEventsPanel } from './components/audit-events-panel'
 import { UserInfoDialog } from './components/dialogs/user-info-dialog'
 import {
   type LogsViewScope,
@@ -62,12 +63,17 @@ const SECTION_META: Record<
     titleKey: 'Email Logs',
     descriptionKey: 'View email delivery status for outbound messages',
   },
+  audit: {
+    titleKey: 'Audit Events',
+    descriptionKey: 'Inspect append-only security and operation audit records',
+  },
 }
 
 function UsageLogsContent() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const isAdmin = useIsAdmin()
+  const isRoot = useIsRoot()
   const params = route.useParams()
   const activeCategory: UsageLogsSectionId =
     params.section && isUsageLogsSectionId(params.section)
@@ -105,8 +111,9 @@ function UsageLogsContent() {
         .filter((section): section is UsageLogsSectionId =>
           Boolean(section && isUsageLogsSectionId(section))
         )
-        .filter((section) => isAdmin || section !== 'email'),
-    [filteredTabGroups, isAdmin]
+        .filter((section) => isRoot || section !== 'email')
+        .filter((section) => isAdmin || section !== 'audit'),
+    [filteredTabGroups, isAdmin, isRoot]
   )
 
   const handleSectionChange = useCallback(
@@ -128,25 +135,30 @@ function UsageLogsContent() {
     [setViewScope]
   )
 
-  const shouldRedirectFromEmail = activeCategory === 'email' && !isAdmin
+  const shouldRedirect =
+    (activeCategory === 'email' && !isRoot) ||
+    (activeCategory === 'audit' && !isAdmin)
 
   useEffect(() => {
-    if (shouldRedirectFromEmail) {
+    if (shouldRedirect) {
       void navigate({
         to: '/usage-logs/$section',
         params: { section: USAGE_LOGS_DEFAULT_SECTION },
         replace: true,
       })
     }
-  }, [navigate, shouldRedirectFromEmail])
+  }, [navigate, shouldRedirect])
 
-  if (shouldRedirectFromEmail) {
+  if (shouldRedirect) {
     return null
   }
 
   const pageMeta = SECTION_META[activeCategory]
   const showTaskSwitcher =
-    activeCategory !== 'common' && visibleSections.length > 1
+    activeCategory !== 'common' &&
+    activeCategory !== 'audit' &&
+    activeCategory !== 'email' &&
+    visibleSections.length > 1
 
   return (
     <>
@@ -154,16 +166,18 @@ function UsageLogsContent() {
         <SectionPageLayout.Title>
           {t(pageMeta.titleKey)}
         </SectionPageLayout.Title>
-        {canManageScope && activeCategory !== 'email' && (
-          <SectionPageLayout.Actions>
-            <Tabs value={viewScope} onValueChange={handleViewScopeChange}>
-              <TabsList>
-                <TabsTrigger value='all'>{t('All')}</TabsTrigger>
-                <TabsTrigger value='self'>{t('Only Mine')}</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </SectionPageLayout.Actions>
-        )}
+        {canManageScope &&
+          activeCategory !== 'email' &&
+          activeCategory !== 'audit' && (
+            <SectionPageLayout.Actions>
+              <Tabs value={viewScope} onValueChange={handleViewScopeChange}>
+                <TabsList>
+                  <TabsTrigger value='all'>{t('All')}</TabsTrigger>
+                  <TabsTrigger value='self'>{t('Only Mine')}</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </SectionPageLayout.Actions>
+          )}
         <SectionPageLayout.Content>
           <div className='flex h-full min-h-0 flex-col gap-4'>
             {activeCategory === 'common' && <UsageLogsScopeTabs />}
@@ -179,7 +193,11 @@ function UsageLogsContent() {
               </Tabs>
             )}
             <div className='min-h-0 flex-1'>
-              <UsageLogsTable logCategory={activeCategory} />
+              {activeCategory === 'audit' ? (
+                <AuditEventsPanel />
+              ) : (
+                <UsageLogsTable logCategory={activeCategory} />
+              )}
             </div>
           </div>
         </SectionPageLayout.Content>

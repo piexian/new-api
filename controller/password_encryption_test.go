@@ -101,7 +101,7 @@ func TestGetPasswordEncryptionKeyEnabled(t *testing.T) {
 
 func TestLoginWithEncryptionDisabledAcceptsPlaintext(t *testing.T) {
 	db := setupUserSelfControllerTestDB(t)
-	require.NoError(t, db.AutoMigrate(&model.TwoFA{}))
+	require.NoError(t, db.AutoMigrate(&model.TwoFA{}, &model.UserSession{}, &model.AuditEvent{}))
 	user := &model.User{Username: "plainuser", Password: "correctpass"}
 	require.NoError(t, user.Insert(0))
 
@@ -137,7 +137,7 @@ func TestLoginWithEncryptionDisabledAcceptsPlaintext(t *testing.T) {
 
 func TestLoginWithEncryptionEnabledEnforcesDecryption(t *testing.T) {
 	db := setupUserSelfControllerTestDB(t)
-	require.NoError(t, db.AutoMigrate(&model.LoginEncryptionKey{}, &model.TwoFA{}))
+	require.NoError(t, db.AutoMigrate(&model.LoginEncryptionKey{}, &model.TwoFA{}, &model.UserSession{}, &model.AuditEvent{}))
 	require.NoError(t, model.InitPasswordEncryption())
 
 	user := &model.User{Username: "encuser", Password: "correctpass"}

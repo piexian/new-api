@@ -2,12 +2,12 @@ package middleware
 
 import (
 	"bytes"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 
-	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/gin-gonic/gin"
 )
 
@@ -17,8 +17,9 @@ import (
 // 此时仅依据 HTTP 状态码判断成败。
 type auditResponseWriter struct {
 	gin.ResponseWriter
-	body    *bytes.Buffer
-	maxSize int
+	body      *bytes.Buffer
+	maxSize   int
+	truncated bool
 }
 
 func (w *auditResponseWriter) Write(b []byte) (int, error) {
@@ -28,7 +29,10 @@ func (w *auditResponseWriter) Write(b []byte) (int, error) {
 			w.body.Write(b)
 		} else {
 			w.body.Write(b[:remain])
+			w.truncated = true
 		}
+	} else {
+		w.truncated = true
 	}
 	return w.ResponseWriter.Write(b)
 }
@@ -83,13 +87,38 @@ var auditRouteActions = map[string]string{
 	"POST /api/models/sync_upstream": "model.sync_upstream",
 
 	// 订阅（管理员）
-	"POST /api/subscription/admin/plans":    "subscription.plan_create",
-	"PUT /api/subscription/admin/plans/:id": "subscription.plan_update",
-	"POST /api/subscription/admin/bind":     "subscription.bind",
+	"POST /api/subscription/admin/plans":                             "subscription.plan_create",
+	"PUT /api/subscription/admin/plans/:id":                          "subscription.plan_update",
+	"PATCH /api/subscription/admin/plans/:id":                        "subscription.plan_update",
+	"POST /api/subscription/admin/bind":                              "subscription.bind",
+	"POST /api/subscription/admin/users/:id/subscriptions":           "subscription.user_create",
+	"POST /api/subscription/admin/user_subscriptions/:id/invalidate": "subscription.user_invalidate",
+	"DELETE /api/subscription/admin/user_subscriptions/:id":          "subscription.user_delete",
 
-	// 日志
-	"DELETE /api/log/": "log.clear",
+	// 管理员操作用户令牌与会话
+	"POST /api/user/:id/tokens":                 "user.token_create",
+	"PUT /api/user/:id/tokens/:token_id":        "user.token_update",
+	"DELETE /api/user/:id/tokens/:token_id":     "user.token_delete",
+	"DELETE /api/user/:id/sessions/:session_id": "session.admin_revoke",
+	"POST /api/user/:id/sessions/revoke_all":    "session.admin_revoke_all",
+
+	// 日志与清理任务
+	"DELETE /api/log/":                  "log.clear",
+	"POST /api/system-task/log-cleanup": "log.cleanup_task",
 }
+
+// auditSkippedRoutes 为无副作用的只读探测/预览 POST 接口，避免在管理审计中刷出大量 generic 噪音。
+var auditSkippedRoutes = map[string]struct{}{
+	"POST /api/channel/protocol_support/resolve": {},
+	"POST /api/risk/error-ban/rules/test":        {},
+	"POST /api/option/email_templates/preview":   {},
+	"POST /api/custom-oauth-provider/discovery":  {},
+	"POST /api/ratio_sync/fetch":                 {},
+	"POST /api/channel/fetch_models":             {},
+	"POST /api/channel/upstream_updates/detect":  {},
+}
+
+var auditSafeQueryKeys = []string{"target_timestamp", "mode", "value", "type", "group", "status", "provider"}
 
 // beginAdminAudit 在管理/root 写操作进入 handler 前包装 ResponseWriter，
 // 以便事后解析响应判断业务是否成功。仅对写方法（POST/PUT/PATCH/DELETE）生效；
@@ -125,16 +154,21 @@ func finishAdminAudit(c *gin.Context, writer *auditResponseWriter) {
 		return
 	}
 
+	route := c.FullPath()
+	routeKey := method + " " + route
+	if _, skipped := auditSkippedRoutes[routeKey]; skipped {
+		return
+	}
+
 	operatorId := c.GetInt("id")
 	operatorName := c.GetString("username")
 	operatorRole := c.GetInt("role")
 	ip := c.ClientIP()
 	userAgent := c.GetHeader("User-Agent")
 	status := writer.Status()
-	success := auditResponseSuccess(status, writer.body.Bytes())
+	success := auditResponseSuccess(status, writer.body.Bytes(), writer.truncated)
 
-	route := c.FullPath()
-	action := auditRouteActions[method+" "+route]
+	action := auditRouteActions[routeKey]
 	if action == "" {
 		action = "generic"
 	}
@@ -160,6 +194,9 @@ func finishAdminAudit(c *gin.Context, writer *auditResponseWriter) {
 		"admin_role":     operatorRole,
 		"auth_method":    auditAuthMethod(c),
 	}
+	for k, v := range LoginAuditRequestDiagnostics(c) {
+		adminInfo[k] = v
+	}
 	auditInfo := map[string]interface{}{
 		"method":  method,
 		"route":   route,
@@ -170,10 +207,26 @@ func finishAdminAudit(c *gin.Context, writer *auditResponseWriter) {
 	if len(routeParams) > 0 {
 		auditInfo["params"] = routeParams
 	}
+	if safeQuery := collectAuditSafeQueryParams(c); len(safeQuery) > 0 {
+		auditInfo["query"] = safeQuery
+	}
 
-	gopool.Go(func() {
-		model.RecordOperationAuditLog(operatorId, content, ip, action, opParams, adminInfo, auditInfo, userAgent)
-	})
+	requestId := c.GetString(common.RequestIdKey)
+	model.RecordOperationAuditLogWithRequestId(operatorId, content, ip, action, opParams, adminInfo, auditInfo, userAgent, requestId)
+}
+
+func collectAuditSafeQueryParams(c *gin.Context) map[string]string {
+	if c == nil || c.Request == nil || c.Request.URL == nil {
+		return nil
+	}
+	query := c.Request.URL.Query()
+	result := make(map[string]string)
+	for _, key := range auditSafeQueryKeys {
+		if val := strings.TrimSpace(query.Get(key)); val != "" {
+			result[key] = val
+		}
+	}
+	return result
 }
 
 func auditAuthMethod(c *gin.Context) string {
@@ -184,8 +237,8 @@ func auditAuthMethod(c *gin.Context) string {
 }
 
 // auditResponseSuccess 依据 HTTP 状态码与响应体推断操作是否成功。
-// 优先解析响应 JSON 中的 success 字段；无法解析时退回到状态码判断。
-func auditResponseSuccess(status int, body []byte) bool {
+// 优先解析响应 JSON 中的 success 字段；截断时在前部报文做前缀判定，避免误判。
+func auditResponseSuccess(status int, body []byte, truncated bool) bool {
 	if status >= 400 {
 		return false
 	}
@@ -196,6 +249,16 @@ func auditResponseSuccess(status int, body []byte) bool {
 		}
 		if err := common.Unmarshal(trimmed, &resp); err == nil && resp.Success != nil {
 			return *resp.Success
+		}
+		if truncated {
+			prefixLen := len(trimmed)
+			if prefixLen > 256 {
+				prefixLen = 256
+			}
+			prefix := strings.ReplaceAll(string(trimmed[:prefixLen]), " ", "")
+			if strings.Contains(prefix, `"success":false`) {
+				return false
+			}
 		}
 	}
 	return status < 400

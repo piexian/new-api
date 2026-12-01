@@ -444,7 +444,26 @@ func SendTemplatedEmail(event, locale, receiver string, variables map[string]str
 	if err != nil {
 		return err
 	}
-	return common.SendEmail(rendered.Subject, receiver, rendered.HTML)
+	logHTML := redactEmailLogContent(event, rendered.HTML, variables)
+	return common.SendEmailWithLogContent(rendered.Subject, receiver, rendered.HTML, logHTML)
+}
+
+// redactEmailLogContent strips verification codes and password reset tokens
+// from persisted email_logs HTML while preserving the delivered message body.
+func redactEmailLogContent(event string, renderedHTML string, variables map[string]string) string {
+	if event != EmailTemplateEventVerification && event != EmailTemplateEventPasswordReset {
+		return renderedHTML
+	}
+	redacted := renderedHTML
+	for _, key := range []string{"reset_url", "code"} {
+		secret := strings.TrimSpace(variables[key])
+		if secret == "" {
+			continue
+		}
+		redacted = strings.ReplaceAll(redacted, html.EscapeString(secret), "[REDACTED]")
+		redacted = strings.ReplaceAll(redacted, secret, "[REDACTED]")
+	}
+	return redacted
 }
 
 // renderTemplatedEmail 解析模板、补齐基础变量、按语言本地化枚举值并渲染，不发信。

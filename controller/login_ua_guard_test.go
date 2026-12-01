@@ -157,7 +157,10 @@ func TestHandleOAuthBindIsNotBlockedByMissingUserAgent(t *testing.T) {
 	router := gin.New()
 	router.Use(middleware.RequestId(), middleware.LoginAudit(), sessions.Sessions("session", store))
 	router.POST("/seed", func(c *gin.Context) {
+		userSession, err := model.CreateUserSession(bound.Id, "password", c.ClientIP(), "SeedBrowser/1.0")
+		require.NoError(t, err)
 		session := sessions.Default(c)
+		session.Set("session_id", userSession.SessionId)
 		session.Set("oauth_state", "valid")
 		session.Set("id", bound.Id)
 		session.Set("username", bound.Username)

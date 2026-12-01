@@ -22,6 +22,17 @@ func GetAllRedemptions(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordAuditEvent(c, model.AuditEvent{
+		Category:     model.AuditCategoryDataAccess,
+		Action:       "data_access.redemptions_view",
+		Outcome:      model.AuditOutcomeSuccess,
+		ResourceType: "redemption",
+		Summary:      "Viewed redemption code list",
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"type":           c.Query("type"),
+			"returned_count": len(redemptions),
+		}),
+	})
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(redemptions)
 	common.ApiSuccess(c, pageInfo)
@@ -36,6 +47,17 @@ func SearchRedemptions(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordAuditEvent(c, model.AuditEvent{
+		Category:     model.AuditCategoryDataAccess,
+		Action:       "data_access.redemptions_view",
+		Outcome:      model.AuditOutcomeSuccess,
+		ResourceType: "redemption",
+		Summary:      "Searched redemption codes",
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"type":           c.Query("type"),
+			"returned_count": len(redemptions),
+		}),
+	})
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(redemptions)
 	common.ApiSuccess(c, pageInfo)
@@ -53,6 +75,18 @@ func GetRedemption(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordAuditEvent(c, model.AuditEvent{
+		Category:     model.AuditCategoryDataAccess,
+		Action:       "data_access.redemption_view",
+		Outcome:      model.AuditOutcomeSuccess,
+		ResourceType: "redemption",
+		ResourceId:   strconv.Itoa(id),
+		Summary:      "Viewed redemption code detail",
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"redemption_id": id,
+			"name":          redemption.Name,
+		}),
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",

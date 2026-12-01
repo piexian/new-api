@@ -570,5 +570,17 @@ func AdminCompleteTopUp(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	topUp := model.GetTopUpByTradeNo(req.TradeNo)
+	targetUserId := 0
+	auditParams := map[string]interface{}{
+		"trade_no": req.TradeNo,
+	}
+	if topUp != nil {
+		targetUserId = topUp.UserId
+		auditParams["target_user_id"] = topUp.UserId
+		auditParams["amount"] = topUp.Amount
+		auditParams["money"] = topUp.Money
+	}
+	recordManageAuditFor(c, targetUserId, "user.topup_complete", auditParams)
 	common.ApiSuccess(c, nil)
 }

@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -15,7 +14,6 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 
-	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 )
 
@@ -52,21 +50,8 @@ func TelegramBind(c *gin.Context) {
 		return
 	}
 
-	session := sessions.Default(c)
-	id := session.Get("id")
-	user := model.User{Id: id.(int)}
-	if err := user.FillUserById(); err != nil {
-		c.JSON(200, gin.H{
-			"message": err.Error(),
-			"success": false,
-		})
-		return
-	}
-	if user.Id == 0 {
-		c.JSON(http.StatusOK, gin.H{
-			"success": false,
-			"message": "用户已注销",
-		})
+	user, ok := resolveActiveSessionUser(c)
+	if !ok {
 		return
 	}
 	user.TelegramId = telegramId
@@ -77,6 +62,9 @@ func TelegramBind(c *gin.Context) {
 		})
 		return
 	}
+	recordUserSecurityAudit(c, user.Id, "user.oauth_bind", map[string]interface{}{
+		"provider": "telegram",
+	})
 
 	c.Redirect(302, common.ThemeAwarePath("/console/personal"))
 }
@@ -97,6 +85,14 @@ func TelegramLogin(c *gin.Context) {
 	telegramId, err := verifyTelegramAuthorization(params, common.TelegramBotToken, time.Now())
 	if err != nil {
 		common.SysLog("TelegramLogin authorization failed: " + err.Error())
+		recordAuditEvent(c, model.AuditEvent{
+			Category:   model.AuditCategoryAuth,
+			Action:     "auth.telegram_failure",
+			Outcome:    model.AuditOutcomeFailure,
+			AuthMethod: "telegram",
+			Summary:    "Telegram login authorization failed",
+			Details:    model.EncodeAuditDetails(map[string]interface{}{"reason": "invalid_signature"}),
+		})
 		c.JSON(200, gin.H{
 			"message": "无效的请求",
 			"success": false,
@@ -106,10 +102,37 @@ func TelegramLogin(c *gin.Context) {
 
 	user := model.User{TelegramId: telegramId}
 	if err := user.FillUserByTelegramId(); err != nil {
+		recordAuditEvent(c, model.AuditEvent{
+			Category:   model.AuditCategoryAuth,
+			Action:     "auth.telegram_failure",
+			Outcome:    model.AuditOutcomeFailure,
+			AuthMethod: "telegram",
+			Summary:    "Telegram login failed: user not found",
+			Details:    model.EncodeAuditDetails(map[string]interface{}{"reason": "user_not_found"}),
+		})
 		c.JSON(200, gin.H{
 			"message": err.Error(),
 			"success": false,
 		})
+		return
+	}
+	if !refreshExpiredUserBan(c, &user) {
+		return
+	}
+	if user.Status != common.UserStatusEnabled {
+		recordAuditEvent(c, model.AuditEvent{
+			Category:       model.AuditCategoryAuth,
+			Action:         "auth.telegram_blocked",
+			Outcome:        model.AuditOutcomeBlocked,
+			AuthMethod:     "telegram",
+			TargetUserId:   user.Id,
+			TargetUsername: user.Username,
+			ResourceType:   "user",
+			ResourceId:     strconv.Itoa(user.Id),
+			Summary:        "Telegram login blocked: account disabled",
+			Details:        model.EncodeAuditDetails(map[string]interface{}{"reason": model.LoginAuditReasonAccountDisabled}),
+		})
+		apiDisabledUser(c, &user)
 		return
 	}
 	setupLogin(&user, c)

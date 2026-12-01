@@ -322,6 +322,7 @@ type UserListQuery struct {
 	Group      string
 	Status     string
 	Role       int
+	MaxRole    int
 	QuotaOrder string
 }
 
@@ -412,6 +413,10 @@ func applyUserListQuery(query *gorm.DB, filter UserListQuery) *gorm.DB {
 
 	if filter.Role > 0 {
 		query = query.Where("role = ?", filter.Role)
+	}
+
+	if filter.MaxRole > 0 {
+		query = query.Where("role < ?", filter.MaxRole)
 	}
 
 	return query
@@ -1336,22 +1341,41 @@ func IsQQIdAlreadyTaken(qqId string) bool {
 }
 
 func ResetUserPasswordByEmail(email string, password string) error {
+	_, err := ResetUserPasswordByEmailWithUser(email, password)
+	return err
+}
+
+func ResetUserPasswordByEmailWithUser(email string, password string) (*User, error) {
+	email = NormalizeEmail(email)
 	if err := common.ValidateLoginPassword(password); err != nil {
-		return err
+		return nil, err
 	}
 	if email == "" || password == "" {
-		return errors.New("邮箱地址或密码为空！")
+		return nil, errors.New("邮箱地址或密码为空！")
 	}
 	user, err := GetUniqueUserByEmail(email)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	hashedPassword, err := common.Password2Hash(password)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	err = DB.Model(&User{}).Where("id = ?", user.Id).Update("password", hashedPassword).Error
-	return err
+	err = DB.Model(&User{}).Where("id = ?", user.Id).Updates(map[string]interface{}{
+		"password":     hashedPassword,
+		"access_token": nil,
+	}).Error
+	if err != nil {
+		return nil, err
+	}
+	return user, nil
+}
+
+func ClearUserAccessToken(userId int) error {
+	if userId <= 0 || DB == nil {
+		return nil
+	}
+	return DB.Model(&User{}).Where("id = ?", userId).Update("access_token", nil).Error
 }
 
 func IsAdmin(userId int) bool {

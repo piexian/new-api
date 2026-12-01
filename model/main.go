@@ -54,6 +54,8 @@ var DB *gorm.DB
 
 var LOG_DB *gorm.DB
 
+var AUDIT_DB *gorm.DB
+
 func createRootAccountIfNeed() error {
 	var user User
 	//if user.Status != common.UserStatusEnabled {
@@ -250,6 +252,40 @@ func InitLogDB() (err error) {
 	return err
 }
 
+func InitAuditDB() (err error) {
+	if os.Getenv("AUDIT_SQL_DSN") == "" {
+		AUDIT_DB = DB
+		return nil
+	}
+	db, dbType, err := chooseDB("AUDIT_SQL_DSN", false)
+	if err != nil {
+		common.FatalLog(err)
+		return err
+	}
+	if common.DebugEnabled {
+		db = db.Debug()
+	}
+	AUDIT_DB = db
+	if dbType == common.DatabaseTypeMySQL {
+		if err := checkMySQLChineseSupport(AUDIT_DB); err != nil {
+			panic(err)
+		}
+	}
+	sqlDB, err := AUDIT_DB.DB()
+	if err != nil {
+		return err
+	}
+	sqlDB.SetMaxIdleConns(common.GetEnvOrDefault("SQL_MAX_IDLE_CONNS", 100))
+	sqlDB.SetMaxOpenConns(common.GetEnvOrDefault("SQL_MAX_OPEN_CONNS", 1000))
+	sqlDB.SetConnMaxLifetime(time.Second * time.Duration(common.GetEnvOrDefault("SQL_MAX_LIFETIME", 60)))
+
+	if !common.IsMasterNode {
+		return nil
+	}
+	common.SysLog("audit database migration started")
+	return AUDIT_DB.AutoMigrate(&AuditEvent{})
+}
+
 func migrateDB() error {
 	if err := migrateOptionPrimaryKey(DB); err != nil {
 		return err
@@ -274,6 +310,7 @@ func migrateDB() error {
 		&Channel{},
 		&Token{},
 		&User{},
+		&UserSession{},
 		&PasskeyCredential{},
 		&Option{},
 		&LoginEncryptionKey{},
@@ -281,6 +318,7 @@ func migrateDB() error {
 		&OneTimeInviteCode{},
 		&Ability{},
 		&Log{},
+		&AuditEvent{},
 		&EmailLog{},
 		&Midjourney{},
 		&TopUp{},
@@ -689,6 +727,11 @@ func closeDB(db *gorm.DB) error {
 }
 
 func CloseDB() error {
+	if AUDIT_DB != nil && AUDIT_DB != DB && AUDIT_DB != LOG_DB {
+		if err := closeDB(AUDIT_DB); err != nil {
+			return err
+		}
+	}
 	if LOG_DB != DB {
 		err := closeDB(LOG_DB)
 		if err != nil {
