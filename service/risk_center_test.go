@@ -33,6 +33,7 @@ func setupRiskModels(t *testing.T) {
 		&model.RiskBanLog{},
 		&model.MultiAccountEvidence{},
 		&model.MultiAccountReview{},
+		&model.SessionRiskPass{},
 		&model.CheckinRiskWatch{},
 		&model.CustomOAuthProvider{},
 		&model.UserOAuthBinding{},
@@ -40,9 +41,8 @@ func setupRiskModels(t *testing.T) {
 }
 
 func resetSharedSessionUsersCache() {
-	sharedSessionUsersCache.Lock()
-	sharedSessionUsersCache.users = nil
-	sharedSessionUsersCache.Unlock()
+	invalidateSharedSessionUsersCache()
+	resetSharedSessionItemsCache()
 }
 
 func cleanupMultiAccountTestData(t *testing.T, userIds ...int) {
@@ -53,6 +53,7 @@ func cleanupMultiAccountTestData(t *testing.T, userIds ...int) {
 		model.DB.Where("primary_user_id IN ? OR related_user_id IN ?", userIds, userIds).Delete(&model.MultiAccountEvidence{})
 		model.DB.Where("user_id IN ?", userIds).Delete(&model.RiskBanLog{})
 		model.DB.Where("user_id IN ?", userIds).Delete(&model.MultiAccountReview{})
+		model.DB.Where("1 = 1").Delete(&model.SessionRiskPass{})
 		model.DB.Where("user_id IN ?", userIds).Delete(&model.CheckinRiskWatch{})
 		model.LOG_DB.Where("user_id IN ?", userIds).Delete(&model.Log{})
 		model.DB.Unscoped().Where("id IN ?", userIds).Delete(&model.User{})

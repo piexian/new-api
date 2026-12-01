@@ -313,6 +313,7 @@ func migrateDB() error {
 		&RiskBanLog{},
 		&MultiAccountEvidence{},
 		&MultiAccountReview{},
+		&SessionRiskPass{},
 		&OAuthOwnershipTransfer{},
 		&TokenLoanAccount{},
 		&TokenLoanRecord{},

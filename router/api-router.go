@@ -417,6 +417,9 @@ func SetApiRouter(router *gin.Engine) {
 			riskGroup.PUT("/session/config", controller.UpdateSessionRiskConfig)
 			riskGroup.GET("/session/shared", controller.ListSharedSessions)
 			riskGroup.POST("/session/shared/ban-users", controller.BanSharedSessionUsers)
+			riskGroup.GET("/session/passes", controller.ListSessionRiskPasses)
+			riskGroup.POST("/session/shared/pass", controller.PassSharedSession)
+			riskGroup.DELETE("/session/passes/:id", controller.DeleteSessionRiskPass)
 		}
 
 		prefillGroupRoute := apiRouter.Group("/prefill_group")

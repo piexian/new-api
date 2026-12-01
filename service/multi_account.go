@@ -376,27 +376,43 @@ func sharedSessionUserIdSet() map[int]struct{} {
 	return users
 }
 
+func invalidateSharedSessionUsersCache() {
+	sharedSessionUsersCache.Lock()
+	sharedSessionUsersCache.users = nil
+	sharedSessionUsersCache.expiresAt = time.Time{}
+	sharedSessionUsersCache.Unlock()
+}
+
 func collectSharedSessionUserIds() (map[int]struct{}, bool) {
 	users := make(map[int]struct{})
 	if model.LOG_DB == nil {
 		return users, true
 	}
-	complete := true
 	start, end := normalizeSessionRiskWindow(0, 0)
-	for _, kind := range []string{SessionRiskKindSession, SessionRiskKindCache} {
-		rows, err := listSessionRiskStats(kind, start, end, "")
-		if err != nil {
-			common.SysLog(fmt.Sprintf("failed to collect shared session users for multi-account review (%s): %s", kind, err.Error()))
-			complete = false
-			continue
-		}
-		for _, item := range sharedSessionItems(rows, kind) {
-			for _, user := range item.Users {
-				users[user.UserId] = struct{}{}
-			}
+	items, err := cachedSharedSessionItems(SessionRiskKindAll, start, end)
+	if err != nil {
+		common.SysLog(fmt.Sprintf("failed to collect shared session users for multi-account review: %s", err.Error()))
+		return users, false
+	}
+	if len(items) == 0 {
+		return users, true
+	}
+	enabled, err := model.ListEnabledUserIds(collectSessionRiskItemUserIds(items))
+	if err != nil {
+		common.SysLog(fmt.Sprintf("failed to load enabled users for multi-account shared session filter: %s", err.Error()))
+		return users, false
+	}
+	activeItems, err := applySessionRiskPasses(items, enabled, false)
+	if err != nil {
+		common.SysLog(fmt.Sprintf("failed to filter passed session risk keys for multi-account review: %s", err.Error()))
+		return users, false
+	}
+	for _, item := range activeItems {
+		for _, user := range item.Users {
+			users[user.UserId] = struct{}{}
 		}
 	}
-	return users, complete
+	return users, true
 }
 
 func buildMultiAccountClusters(evidence []MultiAccountEvidence) ([]MultiAccountCluster, MultiAccountStats, error) {

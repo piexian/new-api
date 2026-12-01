@@ -83,10 +83,16 @@ func TestSessionRiskDatabaseMigrationAndAggregation(t *testing.T) {
 				sessionRiskLog(98833, 3, "case-敏感", "", now),
 			}
 			require.NoError(t, db.Create(&logs).Error)
-			for _, kind := range []string{SessionRiskKindSession, SessionRiskKindCache} {
-				page, err := ListSharedSessions(kind, 1, 10, "user-98832", now-60, now, "", "")
+			for _, kind := range []string{SessionRiskKindSession, SessionRiskKindCache, SessionRiskKindAll} {
+				page, err := ListSharedSessions(SessionRiskListQuery{
+					Kind: kind, Page: 1, PageSize: 10, Keyword: "user-98832", Start: now - 60, End: now,
+				})
 				require.NoError(t, err)
-				require.Equal(t, 1, page.Total)
+				expectedTotal := 1
+				if kind == SessionRiskKindAll {
+					expectedTotal = 2
+				}
+				require.Equal(t, expectedTotal, page.Total)
 				require.EqualValues(t, 2, page.Items[0].UserCount)
 				require.EqualValues(t, 2, page.Items[0].RequestCount)
 				require.EqualValues(t, 20, page.Items[0].Quota)

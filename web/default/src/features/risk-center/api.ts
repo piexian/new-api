@@ -870,7 +870,7 @@ export async function releaseCheckinRiskWatch(
 // Session Risk API
 // ============================================================================
 
-export type SessionRiskKind = 'session' | 'cache'
+export type SessionRiskKind = 'all' | 'session' | 'cache'
 
 export type SessionRiskConfig = {
   notify_ip_collateral_user: boolean
@@ -882,6 +882,7 @@ export type SessionRiskUserRef = {
   user_id: number
   username: string
   request_count: number
+  disabled?: boolean
 }
 
 export type SessionRiskTokenRef = {
@@ -892,9 +893,24 @@ export type SessionRiskTokenRef = {
   request_count: number
 }
 
+export type SessionRiskPassInfo = {
+  id: number
+  identifier: string
+  identifier_hash: string
+  kind: string
+  retrigger_on_new_user: boolean
+  approved_user_ids: number[]
+  operator_id: number
+  operator_username?: string
+  note: string
+  created_at: number
+  updated_at: number
+}
+
 export type SessionRiskItem = {
   kind: string
   identifier: string
+  identifier_hash?: string
   sources: string[]
   user_count: number
   token_count: number
@@ -906,6 +922,8 @@ export type SessionRiskItem = {
   users: SessionRiskUserRef[]
   tokens: SessionRiskTokenRef[]
   ips: string[]
+  pass_info?: SessionRiskPassInfo | null
+  new_user_ids?: number[]
 }
 
 export type SessionRiskPageData = {
@@ -917,13 +935,35 @@ export type SessionRiskPageData = {
   end: number
 }
 
+function normalizeSessionRiskPassInfo(
+  item: SessionRiskPassInfo
+): SessionRiskPassInfo {
+  return {
+    ...item,
+    identifier: item.identifier ?? '',
+    identifier_hash: item.identifier_hash ?? '',
+    kind: item.kind || 'all',
+    retrigger_on_new_user: item.retrigger_on_new_user ?? false,
+    approved_user_ids: item.approved_user_ids ?? [],
+    operator_username: item.operator_username ?? '',
+    note: item.note ?? '',
+  }
+}
+
 function normalizeSessionRiskItem(item: SessionRiskItem): SessionRiskItem {
   return {
     ...item,
     sources: item.sources ?? [],
-    users: item.users ?? [],
+    users: (item.users ?? []).map((user) => ({
+      ...user,
+      disabled: user.disabled ?? false,
+    })),
     tokens: item.tokens ?? [],
     ips: item.ips ?? [],
+    pass_info: item.pass_info
+      ? normalizeSessionRiskPassInfo(item.pass_info)
+      : null,
+    new_user_ids: item.new_user_ids ?? [],
   }
 }
 
@@ -953,15 +993,19 @@ export async function getSharedSessions(
     keyword?: string
     start_timestamp?: number
     end_timestamp?: number
+    include_disabled?: boolean
+    include_passed?: boolean
   } = {}
 ): Promise<ApiResponse<SessionRiskPageData>> {
   const {
-    kind = 'session',
+    kind = 'all',
     p = 1,
     page_size = 10,
     keyword = '',
     start_timestamp,
     end_timestamp,
+    include_disabled = false,
+    include_passed = false,
   } = params
   const res = await api.get('/api/risk/session/shared', {
     params: {
@@ -971,6 +1015,8 @@ export async function getSharedSessions(
       keyword: keyword || undefined,
       start_timestamp: start_timestamp || undefined,
       end_timestamp: end_timestamp || undefined,
+      include_disabled: include_disabled ? 'true' : undefined,
+      include_passed: include_passed ? 'true' : undefined,
     },
   })
   const response = res.data as ApiResponse<SessionRiskPageData>
@@ -1002,6 +1048,55 @@ export async function banSharedSessionUsers(data: {
   const res = await api.post(
     '/api/risk/session/shared/ban-users',
     data,
+    skipBusinessErrorConfig
+  )
+  return res.data
+}
+
+export async function getSessionRiskPasses(
+  params: {
+    p?: number
+    page_size?: number
+    keyword?: string
+  } = {}
+): Promise<ApiResponse<PageData<SessionRiskPassInfo>>> {
+  const { p = 1, page_size = 10, keyword = '' } = params
+  const res = await api.get('/api/risk/session/passes', {
+    params: {
+      p,
+      page_size,
+      keyword: keyword || undefined,
+    },
+  })
+  return normalizePageResponse(res.data, normalizeSessionRiskPassInfo)
+}
+
+export async function passSharedSession(data: {
+  identifier: string
+  kind: SessionRiskKind
+  note: string
+  retrigger_on_new_user: boolean
+  user_ids?: number[]
+}): Promise<ApiResponse<SessionRiskPassInfo>> {
+  const res = await api.post(
+    '/api/risk/session/shared/pass',
+    data,
+    skipBusinessErrorConfig
+  )
+  const response = res.data as ApiResponse<SessionRiskPassInfo>
+  return response.data
+    ? {
+        ...response,
+        data: normalizeSessionRiskPassInfo(response.data),
+      }
+    : response
+}
+
+export async function deleteSessionRiskPass(
+  id: number
+): Promise<ApiResponse<null>> {
+  const res = await api.delete(
+    `/api/risk/session/passes/${id}`,
     skipBusinessErrorConfig
   )
   return res.data
