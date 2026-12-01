@@ -454,14 +454,20 @@ const EditRedemptionModal = (props) => {
                           precision={6}
                           min={0}
                           step={0.000001}
+                          inputMode='decimal'
                           style={{ width: '100%' }}
                           onChange={(val) => {
-                            const amount = val === '' || val == null ? 0 : val;
-                            formApiRef.current?.setValue('amount', amount);
-                            formApiRef.current?.setValue(
-                              'quota',
-                              displayAmountToQuota(amount),
-                            );
+                            if (val === '' || val == null) {
+                              formApiRef.current?.setValue('quota', '');
+                              return;
+                            }
+                            const num = Number(val);
+                            if (Number.isFinite(num)) {
+                              formApiRef.current?.setValue(
+                                'quota',
+                                displayAmountToQuota(num),
+                              );
+                            }
                           }}
                           showClear
                         />
@@ -482,6 +488,7 @@ const EditRedemptionModal = (props) => {
                             field='quota'
                             label={t('额度')}
                             placeholder={t('输入额度')}
+                            inputMode='numeric'
                             rules={[
                               { required: true, message: t('请输入额度') },
                               {
@@ -494,12 +501,17 @@ const EditRedemptionModal = (props) => {
                               },
                             ]}
                             onChange={(val) => {
-                              const quota = val === '' || val == null ? 0 : val;
-                              formApiRef.current?.setValue('quota', quota);
-                              formApiRef.current?.setValue(
-                                'amount',
-                                Number(quotaToDisplayAmount(quota).toFixed(6)),
-                              );
+                              if (val === '' || val == null) {
+                                formApiRef.current?.setValue('amount', '');
+                                return;
+                              }
+                              const num = Number(val);
+                              if (Number.isFinite(num)) {
+                                formApiRef.current?.setValue(
+                                  'amount',
+                                  Number(quotaToDisplayAmount(num).toFixed(6)),
+                                );
+                              }
                             }}
                             style={{ width: '100%' }}
                             showClear
@@ -519,6 +531,7 @@ const EditRedemptionModal = (props) => {
                     {!isEdit && (
                       <Col span={12}>
                         <Form.InputNumber
+                          inputMode='numeric'
                           field='count'
                           label={t('生成数量')}
                           min={1}
@@ -540,6 +553,7 @@ const EditRedemptionModal = (props) => {
                     )}
                     <Col span={isEdit ? 24 : 12}>
                       <Form.InputNumber
+                        inputMode='numeric'
                         field='max_redemptions'
                         label={
                           values.type === 'registration'

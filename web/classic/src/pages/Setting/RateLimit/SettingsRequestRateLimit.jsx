@@ -129,6 +129,7 @@ export default function RequestRateLimit(props) {
             <Row>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   label={t('限制周期')}
                   step={1}
                   min={0}
@@ -147,6 +148,7 @@ export default function RequestRateLimit(props) {
             <Row>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   label={t('用户每周期最多请求次数')}
                   step={1}
                   min={0}
@@ -164,6 +166,7 @@ export default function RequestRateLimit(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   label={t('用户每周期最多请求完成次数')}
                   step={1}
                   min={1}
@@ -204,7 +207,10 @@ export default function RequestRateLimit(props) {
                     mode='rate'
                     value={inputs.ModelRequestRateLimitGroup}
                     onChange={(value) =>
-                      setInputs({ ...inputs, ModelRequestRateLimitGroup: value })
+                      setInputs({
+                        ...inputs,
+                        ModelRequestRateLimitGroup: value,
+                      })
                     }
                   />
                 ) : (
@@ -247,12 +253,17 @@ export default function RequestRateLimit(props) {
                             )}
                           </li>
                           <li>{t('分组速率配置优先级高于全局速率限制。')}</li>
-                          <li>{t('限制周期统一使用上方配置的“限制周期”值。')}</li>
+                          <li>
+                            {t('限制周期统一使用上方配置的“限制周期”值。')}
+                          </li>
                         </ul>
                       </div>
                     }
                     onChange={(value) => {
-                      setInputs({ ...inputs, ModelRequestRateLimitGroup: value });
+                      setInputs({
+                        ...inputs,
+                        ModelRequestRateLimitGroup: value,
+                      });
                     }}
                   />
                 )}
@@ -273,7 +284,9 @@ export default function RequestRateLimit(props) {
                   <Button
                     size='small'
                     theme='outline'
-                    onClick={() => setUseVisualConcurrency(!useVisualConcurrency)}
+                    onClick={() =>
+                      setUseVisualConcurrency(!useVisualConcurrency)
+                    }
                   >
                     {useVisualConcurrency ? t('JSON 模式') : t('可视化模式')}
                   </Button>
@@ -318,7 +331,10 @@ export default function RequestRateLimit(props) {
                       </div>
                     }
                     onChange={(value) => {
-                      setInputs({ ...inputs, UserGroupConcurrencyLimit: value });
+                      setInputs({
+                        ...inputs,
+                        UserGroupConcurrencyLimit: value,
+                      });
                     }}
                   />
                 )}

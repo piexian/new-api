@@ -90,6 +90,11 @@ export default function SettingsMonitoring(props) {
         const normalizedMap = {
           AutomaticDisableStatusCodes: parsedAutoDisableStatusCodes.normalized,
           AutomaticRetryStatusCodes: parsedAutoRetryStatusCodes.normalized,
+          'monitor_setting.auto_test_channel_minutes':
+            inputs['monitor_setting.auto_test_channel_minutes'] === '' ||
+            inputs['monitor_setting.auto_test_channel_minutes'] == null
+              ? MONITOR_DEFAULTS['monitor_setting.auto_test_channel_minutes']
+              : inputs['monitor_setting.auto_test_channel_minutes'],
         };
         value = normalizedMap[item.key] ?? inputs[item.key];
       }
@@ -155,17 +160,20 @@ export default function SettingsMonitoring(props) {
                   label={t('自动测试所有通道间隔时间')}
                   step={1}
                   min={1}
+                  precision={0}
+                  inputMode='numeric'
                   suffix={t('分钟')}
                   extraText={t('每隔多少分钟测试一次所有通道')}
                   placeholder={''}
                   field={'monitor_setting.auto_test_channel_minutes'}
-                  onChange={(value) =>
-                    setInputs({
-                      ...inputs,
+                  onChange={(value) => {
+                    const parsed = parseInt(value, 10);
+                    setInputs((prev) => ({
+                      ...prev,
                       'monitor_setting.auto_test_channel_minutes':
-                        parseInt(value),
-                    })
-                  }
+                        Number.isFinite(parsed) ? parsed : '',
+                    }));
+                  }}
                 />
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
@@ -254,6 +262,7 @@ export default function SettingsMonitoring(props) {
             <Row gutter={16}>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   label={t('测试所有渠道的最长响应时间')}
                   step={1}
                   min={0}

@@ -135,6 +135,7 @@ const BorrowForm = ({ t, status, onBorrowed, presetOrder, onClearOrder }) => {
         <Typography.Text strong>{t('金额（美元）')}</Typography.Text>
         <Input
           type='number'
+          inputMode='decimal'
           min={0}
           step='any'
           placeholder='0.00'

@@ -57,6 +57,7 @@ const NotificationSettings = ({
   forceRecordIpLogEnabled = false,
 }) => {
   const formApiRef = useRef(null);
+  const skipNextFormSyncRef = useRef(false);
   const [statusState] = useContext(StatusContext);
   const [userState] = useContext(UserContext);
   const isAdminOrRoot = (userState?.user?.role || 0) >= 10;
@@ -221,8 +222,12 @@ const NotificationSettings = ({
     loadSidebarConfigs();
   }, [statusState]);
 
-  // 初始化表单值
+  // 初始化及外部刷新时同步表单值；用户输入引起的变更不再回写整张表单，避免打断移动端/输入法编辑
   useEffect(() => {
+    if (skipNextFormSyncRef.current) {
+      skipNextFormSyncRef.current = false;
+      return;
+    }
     if (formApiRef.current && notificationSettings) {
       formApiRef.current.setValues(notificationSettings);
     }
@@ -230,6 +235,9 @@ const NotificationSettings = ({
 
   // 处理表单字段变化
   const handleFormChange = (field, value) => {
+    if (field !== 'warningType') {
+      skipNextFormSyncRef.current = true;
+    }
     handleNotificationSettingChange(field, value);
   };
 

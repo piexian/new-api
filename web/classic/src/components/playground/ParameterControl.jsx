@@ -40,6 +40,16 @@ const ParameterControl = ({
 }) => {
   const { t } = useTranslation();
 
+  const handleNumberChange = (field, value) => {
+    if (
+      typeof value === 'string' &&
+      (value === '-' || value === '.' || value === '-.')
+    ) {
+      return;
+    }
+    onInputChange(field, value);
+  };
+
   return (
     <>
       {/* Temperature */}
@@ -79,10 +89,11 @@ const ParameterControl = ({
           step={0.1}
           min={0}
           max={2}
+          inputMode='decimal'
           value={inputs.temperature ?? ''}
           placeholder={t('留空使用上游默认值')}
           aria-label='Temperature'
-          onChange={(value) => onInputChange('temperature', value)}
+          onChange={(value) => handleNumberChange('temperature', value)}
           style={{ width: '100%' }}
           disabled={!parameterEnabled.temperature || disabled}
         />
@@ -121,10 +132,11 @@ const ParameterControl = ({
           step={0.1}
           min={0}
           max={1}
+          inputMode='decimal'
           value={inputs.top_p ?? ''}
           placeholder={t('留空使用上游默认值')}
           aria-label='Top P'
-          onChange={(value) => onInputChange('top_p', value)}
+          onChange={(value) => handleNumberChange('top_p', value)}
           style={{ width: '100%' }}
           disabled={!parameterEnabled.top_p || disabled}
         />
@@ -167,10 +179,11 @@ const ParameterControl = ({
           step={0.1}
           min={-2}
           max={2}
+          inputMode='decimal'
           value={inputs.frequency_penalty ?? ''}
           placeholder={t('留空使用上游默认值')}
           aria-label='Frequency Penalty'
-          onChange={(value) => onInputChange('frequency_penalty', value)}
+          onChange={(value) => handleNumberChange('frequency_penalty', value)}
           style={{ width: '100%' }}
           disabled={!parameterEnabled.frequency_penalty || disabled}
         />
@@ -213,10 +226,11 @@ const ParameterControl = ({
           step={0.1}
           min={-2}
           max={2}
+          inputMode='decimal'
           value={inputs.presence_penalty ?? ''}
           placeholder={t('留空使用上游默认值')}
           aria-label='Presence Penalty'
-          onChange={(value) => onInputChange('presence_penalty', value)}
+          onChange={(value) => handleNumberChange('presence_penalty', value)}
           style={{ width: '100%' }}
           disabled={!parameterEnabled.presence_penalty || disabled}
         />
@@ -253,8 +267,9 @@ const ParameterControl = ({
           placeholder={t('留空使用上游默认值')}
           aria-label='Max Tokens'
           name='max_tokens'
+          inputMode='numeric'
           value={inputs.max_tokens ?? ''}
-          onChange={(value) => onInputChange('max_tokens', value)}
+          onChange={(value) => handleNumberChange('max_tokens', value)}
           min={0}
           precision={0}
           style={{ width: '100%' }}
@@ -291,10 +306,11 @@ const ParameterControl = ({
           aria-label='Seed'
           name='seed'
           precision={0}
+          inputMode='numeric'
           style={{ width: '100%' }}
           value={inputs.seed ?? ''}
           onChange={(value) =>
-            onInputChange('seed', value === '' ? null : value)
+            handleNumberChange('seed', value === '' ? null : value)
           }
           className='!rounded-lg'
           disabled={!parameterEnabled.seed || disabled}

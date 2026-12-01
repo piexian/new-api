@@ -286,6 +286,7 @@ export default function SettingsPerformance(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'performance_setting.disk_cache_threshold_mb'}
                   label={t('磁盘缓存阈值 (MB)')}
                   extraText={t('请求体超过此大小时使用磁盘缓存')}
@@ -299,6 +300,7 @@ export default function SettingsPerformance(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'performance_setting.disk_cache_max_size_mb'}
                   label={t('磁盘缓存最大总量 (MB)')}
                   extraText={
@@ -360,6 +362,7 @@ export default function SettingsPerformance(props) {
               </Col>
               <Col xs={24} sm={12} md={6} lg={6} xl={6}>
                 <Form.InputNumber
+                  inputMode='decimal'
                   field={'performance_setting.monitor_cpu_threshold'}
                   label={t('CPU 阈值 (%)')}
                   extraText={t('CPU 使用率超过此值时拒绝请求')}
@@ -372,6 +375,7 @@ export default function SettingsPerformance(props) {
               </Col>
               <Col xs={24} sm={12} md={6} lg={6} xl={6}>
                 <Form.InputNumber
+                  inputMode='decimal'
                   field={'performance_setting.monitor_memory_threshold'}
                   label={t('内存 阈值 (%)')}
                   extraText={t('内存使用率超过此值时拒绝请求')}
@@ -385,6 +389,7 @@ export default function SettingsPerformance(props) {
               </Col>
               <Col xs={24} sm={12} md={6} lg={6} xl={6}>
                 <Form.InputNumber
+                  inputMode='decimal'
                   field={'performance_setting.monitor_disk_threshold'}
                   label={t('磁盘 阈值 (%)')}
                   extraText={t('磁盘使用率超过此值时拒绝请求')}
@@ -407,9 +412,7 @@ export default function SettingsPerformance(props) {
           <Form.Section text={t('模型性能指标')}>
             <Banner
               type='info'
-              description={t(
-                '收集中转延迟和成功率指标，用于模型广场展示。',
-              )}
+              description={t('收集中转延迟和成功率指标，用于模型广场展示。')}
               style={{ marginBottom: 16 }}
             />
             <Row gutter={16}>
@@ -425,11 +428,14 @@ export default function SettingsPerformance(props) {
               </Col>
               <Col xs={24} sm={12} md={6} lg={6} xl={6}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'perf_metrics_setting.flush_interval'}
                   label={t('刷新间隔（分钟）')}
                   min={1}
                   step={1}
-                  onChange={handleFieldChange('perf_metrics_setting.flush_interval')}
+                  onChange={handleFieldChange(
+                    'perf_metrics_setting.flush_interval',
+                  )}
                   disabled={!inputs['perf_metrics_setting.enabled']}
                 />
               </Col>
@@ -437,7 +443,9 @@ export default function SettingsPerformance(props) {
                 <Form.Select
                   field={'perf_metrics_setting.bucket_time'}
                   label={t('聚合桶')}
-                  onChange={handleFieldChange('perf_metrics_setting.bucket_time')}
+                  onChange={handleFieldChange(
+                    'perf_metrics_setting.bucket_time',
+                  )}
                   disabled={!inputs['perf_metrics_setting.enabled']}
                 >
                   <Form.Select.Option value='minute'>
@@ -453,12 +461,15 @@ export default function SettingsPerformance(props) {
               </Col>
               <Col xs={24} sm={12} md={6} lg={6} xl={6}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'perf_metrics_setting.retention_days'}
                   label={t('保留天数')}
                   min={0}
                   step={1}
                   extraText={t('0 表示永久保留')}
-                  onChange={handleFieldChange('perf_metrics_setting.retention_days')}
+                  onChange={handleFieldChange(
+                    'perf_metrics_setting.retention_days',
+                  )}
                   disabled={!inputs['perf_metrics_setting.enabled']}
                 />
               </Col>
@@ -523,6 +534,7 @@ export default function SettingsPerformance(props) {
                       : t('保留天数')}
                   </Text>
                   <InputNumber
+                    inputMode='numeric'
                     value={logCleanupValue}
                     min={1}
                     max={logCleanupMode === 'by_count' ? 1000 : 3650}

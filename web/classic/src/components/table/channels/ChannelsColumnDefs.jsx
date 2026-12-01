@@ -885,6 +885,7 @@ export const getChannelsColumns = ({
               <InputNumber
                 style={{ width: 70 }}
                 name='priority'
+                inputMode='numeric'
                 onBlur={(e) => {
                   manageChannel(record.id, 'priority', record, e.target.value);
                 }}
@@ -901,6 +902,7 @@ export const getChannelsColumns = ({
             <InputNumber
               style={{ width: 70 }}
               name='priority'
+              inputMode='numeric'
               keepFocus={true}
               onBlur={(e) => {
                 Modal.warning({
@@ -940,6 +942,7 @@ export const getChannelsColumns = ({
               <InputNumber
                 style={{ width: 70 }}
                 name='weight'
+                inputMode='numeric'
                 onBlur={(e) => {
                   manageChannel(record.id, 'weight', record, e.target.value);
                 }}
@@ -956,6 +959,7 @@ export const getChannelsColumns = ({
             <InputNumber
               style={{ width: 70 }}
               name='weight'
+              inputMode='numeric'
               keepFocus={true}
               onBlur={(e) => {
                 Modal.warning({

@@ -155,6 +155,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'checkin_setting.min_quota'}
                   label={t('签到最小额度')}
                   placeholder={t('签到奖励的最小额度')}
@@ -165,6 +166,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'checkin_setting.max_quota'}
                   label={t('签到最大额度')}
                   placeholder={t('签到奖励的最大额度')}
@@ -210,6 +212,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'checkin_setting.special_quota'}
                   label={t('特殊签到额度')}
                   placeholder={t('特殊星期发放的固定额度')}
@@ -266,6 +269,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='decimal'
                   field={'checkin_setting.decay_rate'}
                   label={t('衰减比例')}
                   placeholder={t('每日保底乘以该比例，范围 0-1')}
@@ -278,6 +282,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'checkin_setting.decay_floor'}
                   label={t('衰减下限')}
                   placeholder={t('保底额度下限，0 表示取签到最小额度')}
@@ -312,6 +317,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'checkin_setting.usage_boost_days'}
                   label={t('统计天数')}
                   placeholder={t('统计最近几天的调用量')}
@@ -324,6 +330,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='decimal'
                   field={'checkin_setting.high_reward_threshold'}
                   label={t('高奖励阈值')}
                   placeholder={t('额度超过最大额度该比例视为高奖励，范围 0-1')}
@@ -338,6 +345,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='decimal'
                   field={'checkin_setting.base_high_probability'}
                   label={t('基础高奖励概率')}
                   placeholder={t('未加成时的高奖励概率，范围 0-1')}
@@ -352,6 +360,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='decimal'
                   field={'checkin_setting.boost_max_probability'}
                   label={t('加成概率上限')}
                   placeholder={t('活跃度加成后的概率上限，范围 0-1')}
@@ -388,6 +397,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'checkin_setting.makeup_max_days'}
                   label={t('最大补签天数')}
                   placeholder={t('允许补签最近几天的漏签')}
@@ -450,6 +460,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'checkin_setting.risk_watch_days'}
                   label={t('观察天数')}
                   placeholder={t('统计最近几天的行为')}
@@ -462,6 +473,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'checkin_setting.risk_min_daily_calls'}
                   label={t('日均最低调用次数')}
                   onChange={handleFieldChange(
@@ -473,6 +485,7 @@ export default function SettingsCheckin(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'checkin_setting.risk_min_daily_quota'}
                   label={t('日均最低消费额度')}
                   onChange={handleFieldChange(

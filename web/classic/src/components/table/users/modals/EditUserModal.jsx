@@ -396,6 +396,7 @@ const EditUserModal = (props) => {
 
                       <Col span={10}>
                         <Form.InputNumber
+                          inputMode='decimal'
                           field='quota_amount'
                           label={t('金额')}
                           prefix={getCurrencyConfig().symbol}
@@ -432,6 +433,7 @@ const EditUserModal = (props) => {
                           className='mt-2'
                         >
                           <Form.InputNumber
+                            inputMode='numeric'
                             field='quota'
                             label={t('额度')}
                             placeholder={t('请输入额度')}
@@ -538,6 +540,7 @@ const EditUserModal = (props) => {
             <Text size='small'>{t('金额')}</Text>
           </div>
           <InputNumber
+            inputMode='decimal'
             prefix={getCurrencyConfig().symbol}
             placeholder={t('输入金额')}
             value={adjustAmountLocal}
@@ -576,6 +579,7 @@ const EditUserModal = (props) => {
             <Text size='small'>{t('额度')}</Text>
           </div>
           <InputNumber
+            inputMode='numeric'
             placeholder={t('输入额度')}
             value={adjustQuotaLocal}
             min={adjustMode === 'override' ? undefined : 0}

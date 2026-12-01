@@ -75,6 +75,7 @@ const TransferModal = ({
             {t('划转额度')}
           </Typography.Text>
           <InputNumber
+            inputMode='numeric'
             min={1}
             max={availableQuota}
             step={1}

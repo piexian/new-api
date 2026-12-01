@@ -85,7 +85,10 @@ const PlaygroundVideo = ({
         group: selectedGroup,
         prompt,
         size,
-        duration,
+        duration:
+          duration === '' || !Number.isFinite(Number(duration))
+            ? 5
+            : Number(duration),
       };
       if (videoInterface === 'edits') {
         body.image = editImage;
@@ -115,7 +118,15 @@ const PlaygroundVideo = ({
       Toast.error(err.message || String(err));
       setIsLoading(false);
     }
-  }, [prompt, selectedModel, selectedGroup, videoInterface, size, duration, editImage]);
+  }, [
+    prompt,
+    selectedModel,
+    selectedGroup,
+    videoInterface,
+    size,
+    duration,
+    editImage,
+  ]);
 
   const handleStop = useCallback(() => {
     if (pollRef.current) clearInterval(pollRef.current);
@@ -146,7 +157,10 @@ const PlaygroundVideo = ({
               onChange={onModelChange}
               style={{ width: '100%', marginTop: 4 }}
               filter
-              optionList={models.map((m) => ({ value: m.value, label: m.label }))}
+              optionList={models.map((m) => ({
+                value: m.value,
+                label: m.label,
+              }))}
             />
           </Col>
           <Col span={6}>
@@ -155,7 +169,10 @@ const PlaygroundVideo = ({
               value={selectedGroup}
               onChange={onGroupChange}
               style={{ width: '100%', marginTop: 4 }}
-              optionList={groups.map((g) => ({ value: g.value, label: g.label }))}
+              optionList={groups.map((g) => ({
+                value: g.value,
+                label: g.label,
+              }))}
             />
           </Col>
         </Row>
@@ -197,16 +214,30 @@ const PlaygroundVideo = ({
             <Text strong>{t('时长(秒)')}</Text>
             <Input
               type='number'
+              inputMode='numeric'
               min={1}
               max={30}
               value={duration}
-              onChange={(v) => setDuration(Number(v))}
+              onChange={(v) => setDuration(v)}
+              onBlur={() => {
+                const num = Number(duration);
+                if (duration === '' || !Number.isFinite(num) || num < 1) {
+                  setDuration(5);
+                } else if (num > 30) {
+                  setDuration(30);
+                }
+              }}
               style={{ marginTop: 4 }}
             />
           </Col>
           <Col span={6} style={{ display: 'flex', alignItems: 'flex-end' }}>
             {isLoading ? (
-              <Button theme='solid' type='danger' onClick={handleStop} style={{ width: '100%' }}>
+              <Button
+                theme='solid'
+                type='danger'
+                onClick={handleStop}
+                style={{ width: '100%' }}
+              >
                 {t('停止')}
               </Button>
             ) : (

@@ -107,6 +107,8 @@ const RechargeCard = ({
 }) => {
   const onlineFormApiRef = useRef(null);
   const redeemFormApiRef = useRef(null);
+  const lastTopUpCountPropRef = useRef(topUpCount);
+  const lastRedemptionCodePropRef = useRef(redemptionCode);
   const initialTabSetRef = useRef(false);
   const showAmountSkeleton = useMinimumLoadingTime(amountLoading);
   const actualTheme = useActualTheme();
@@ -114,6 +116,28 @@ const RechargeCard = ({
   const shouldShowSubscription =
     !subscriptionLoading && subscriptionPlans.length > 0;
   const regularPayMethods = payMethods || [];
+
+  useEffect(() => {
+    if (lastTopUpCountPropRef.current === topUpCount) return;
+    lastTopUpCountPropRef.current = topUpCount;
+    if (
+      onlineFormApiRef.current &&
+      onlineFormApiRef.current.getValue('topUpCount') !== topUpCount
+    ) {
+      onlineFormApiRef.current.setValue('topUpCount', topUpCount);
+    }
+  }, [topUpCount]);
+
+  useEffect(() => {
+    if (lastRedemptionCodePropRef.current === redemptionCode) return;
+    lastRedemptionCodePropRef.current = redemptionCode;
+    if (
+      redeemFormApiRef.current &&
+      redeemFormApiRef.current.getValue('redemptionCode') !== redemptionCode
+    ) {
+      redeemFormApiRef.current.setValue('redemptionCode', redemptionCode);
+    }
+  }, [redemptionCode]);
 
   useEffect(() => {
     if (initialTabSetRef.current) return;
@@ -264,29 +288,40 @@ const RechargeCard = ({
                       placeholder={
                         t('充值数量，最低 ') + renderQuotaWithAmount(minTopUp)
                       }
-                      value={topUpCount}
                       min={minTopUp}
                       max={999999999}
                       step={1}
                       precision={0}
+                      inputMode='numeric'
                       onChange={async (value) => {
-                        if (value && value >= 1) {
-                          setTopUpCount(value);
+                        if (
+                          value === '' ||
+                          value === null ||
+                          value === undefined
+                        ) {
+                          return;
+                        }
+                        const num = Number(value);
+                        if (Number.isFinite(num) && num >= 1) {
+                          lastTopUpCountPropRef.current = num;
+                          setTopUpCount(num);
                           setSelectedPreset(null);
-                          await getAmount(value);
+                          await getAmount(num);
                         }
                       }}
                       onBlur={(e) => {
-                        const value = parseInt(e.target.value);
-                        if (!value || value < 1) {
-                          setTopUpCount(1);
-                          getAmount(1);
+                        const minVal = Math.max(1, Number(minTopUp) || 1);
+                        const parsed = parseInt(e.target.value, 10);
+                        if (!parsed || parsed < minVal) {
+                          lastTopUpCountPropRef.current = minVal;
+                          onlineFormApiRef.current?.setValue(
+                            'topUpCount',
+                            minVal,
+                          );
+                          setTopUpCount(minVal);
+                          getAmount(minVal);
                         }
                       }}
-                      formatter={(value) => (value ? `${value}` : '')}
-                      parser={(value) =>
-                        value ? parseInt(value.replace(/[^\d]/g, '')) : 0
-                      }
                       extraText={
                         <Skeleton
                           loading={showAmountSkeleton}
@@ -601,8 +636,10 @@ const RechargeCard = ({
               field='redemptionCode'
               noLabel={true}
               placeholder={t('请输入兑换码')}
-              value={redemptionCode}
-              onChange={(value) => setRedemptionCode(value)}
+              onChange={(value) => {
+                lastRedemptionCodePropRef.current = value;
+                setRedemptionCode(value);
+              }}
               prefix={<IconGift />}
               suffix={
                 <div className='flex items-center gap-2'>

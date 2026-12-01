@@ -33,6 +33,81 @@ import PropTypes from 'prop-types';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
 import { useMinimumLoadingTime } from '../../../hooks/common/useMinimumLoadingTime';
 
+const getTableRowKey = (rowKey, record, index) => {
+  if (typeof rowKey === 'function') return rowKey(record);
+  return record[rowKey] !== undefined ? record[rowKey] : index;
+};
+
+const MobileRowCard = ({ record, index, columns, tableProps, t }) => {
+  const [showDetails, setShowDetails] = useState(false);
+
+  const hasDetails =
+    tableProps.expandedRowRender &&
+    (!tableProps.rowExpandable || tableProps.rowExpandable(record));
+
+  return (
+    <Card className='!rounded-2xl shadow-sm'>
+      {columns.map((col, colIdx) => {
+        if (tableProps?.visibleColumns && !tableProps.visibleColumns[col.key]) {
+          return null;
+        }
+
+        const title = col.title;
+        const cellContent = col.render
+          ? col.render(record[col.dataIndex], record, index)
+          : record[col.dataIndex];
+
+        if (!title) {
+          return (
+            <div key={col.key || colIdx} className='mt-2 flex justify-end'>
+              {cellContent}
+            </div>
+          );
+        }
+
+        return (
+          <div
+            key={col.key || colIdx}
+            className='flex justify-between items-start py-1 border-b last:border-b-0 border-dashed'
+            style={{ borderColor: 'var(--semi-color-border)' }}
+          >
+            <span className='font-medium text-gray-600 mr-2 whitespace-nowrap select-none'>
+              {title}
+            </span>
+            <div className='flex-1 break-all flex justify-end items-center gap-1'>
+              {cellContent !== undefined && cellContent !== null
+                ? cellContent
+                : '-'}
+            </div>
+          </div>
+        );
+      })}
+
+      {hasDetails && (
+        <>
+          <Button
+            theme='borderless'
+            size='small'
+            className='w-full flex justify-center mt-2'
+            icon={showDetails ? <IconChevronUp /> : <IconChevronDown />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowDetails(!showDetails);
+            }}
+          >
+            {showDetails ? t('收起') : t('详情')}
+          </Button>
+          <Collapsible isOpen={showDetails} keepDOM>
+            <div className='pt-2'>
+              {tableProps.expandedRowRender(record, index)}
+            </div>
+          </Collapsible>
+        </>
+      )}
+    </Card>
+  );
+};
+
 /**
  * CardTable 响应式表格组件
  *
@@ -51,11 +126,6 @@ const CardTable = ({
   const { t } = useTranslation();
 
   const showSkeleton = useMinimumLoadingTime(loading);
-
-  const getRowKey = (record, index) => {
-    if (typeof rowKey === 'function') return rowKey(record);
-    return record[rowKey] !== undefined ? record[rowKey] : index;
-  };
 
   if (!isMobile) {
     const finalTableProps = hidePagination
@@ -130,80 +200,6 @@ const CardTable = ({
 
   const isEmpty = !showSkeleton && (!dataSource || dataSource.length === 0);
 
-  const MobileRowCard = ({ record, index }) => {
-    const [showDetails, setShowDetails] = useState(false);
-    const rowKeyVal = getRowKey(record, index);
-
-    const hasDetails =
-      tableProps.expandedRowRender &&
-      (!tableProps.rowExpandable || tableProps.rowExpandable(record));
-
-    return (
-      <Card key={rowKeyVal} className='!rounded-2xl shadow-sm'>
-        {columns.map((col, colIdx) => {
-          if (
-            tableProps?.visibleColumns &&
-            !tableProps.visibleColumns[col.key]
-          ) {
-            return null;
-          }
-
-          const title = col.title;
-          const cellContent = col.render
-            ? col.render(record[col.dataIndex], record, index)
-            : record[col.dataIndex];
-
-          if (!title) {
-            return (
-              <div key={col.key || colIdx} className='mt-2 flex justify-end'>
-                {cellContent}
-              </div>
-            );
-          }
-
-          return (
-            <div
-              key={col.key || colIdx}
-              className='flex justify-between items-start py-1 border-b last:border-b-0 border-dashed'
-              style={{ borderColor: 'var(--semi-color-border)' }}
-            >
-              <span className='font-medium text-gray-600 mr-2 whitespace-nowrap select-none'>
-                {title}
-              </span>
-              <div className='flex-1 break-all flex justify-end items-center gap-1'>
-                {cellContent !== undefined && cellContent !== null
-                  ? cellContent
-                  : '-'}
-              </div>
-            </div>
-          );
-        })}
-
-        {hasDetails && (
-          <>
-            <Button
-              theme='borderless'
-              size='small'
-              className='w-full flex justify-center mt-2'
-              icon={showDetails ? <IconChevronUp /> : <IconChevronDown />}
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowDetails(!showDetails);
-              }}
-            >
-              {showDetails ? t('收起') : t('详情')}
-            </Button>
-            <Collapsible isOpen={showDetails} keepDOM>
-              <div className='pt-2'>
-                {tableProps.expandedRowRender(record, index)}
-              </div>
-            </Collapsible>
-          </>
-        )}
-      </Card>
-    );
-  };
-
   if (isEmpty) {
     if (tableProps.empty) return tableProps.empty;
     return (
@@ -217,9 +213,12 @@ const CardTable = ({
     <div className='flex flex-col gap-2'>
       {dataSource.map((record, index) => (
         <MobileRowCard
-          key={getRowKey(record, index)}
+          key={getTableRowKey(rowKey, record, index)}
           record={record}
           index={index}
+          columns={columns}
+          tableProps={tableProps}
+          t={t}
         />
       ))}
       {!hidePagination && tableProps.pagination && dataSource.length > 0 && (

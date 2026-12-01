@@ -395,6 +395,7 @@ export default function SettingsPaymentGatewayCreem(props) {
               {productForm.currency === 'EUR' ? t('欧元') : t('美元')})
             </Text>
             <InputNumber
+              inputMode='decimal'
               value={productForm.price}
               onChange={(value) =>
                 setProductForm({ ...productForm, price: value })
@@ -412,6 +413,7 @@ export default function SettingsPaymentGatewayCreem(props) {
               {t('充值额度')}
             </Text>
             <InputNumber
+              inputMode='numeric'
               value={productForm.quota}
               onChange={(value) =>
                 setProductForm({ ...productForm, quota: value })

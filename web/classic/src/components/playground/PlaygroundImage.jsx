@@ -11,7 +11,12 @@ import {
   Col,
 } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
-import { API_ENDPOINTS, IMAGE_SIZE_OPTIONS, IMAGE_QUALITY_OPTIONS, IMAGE_STYLE_OPTIONS } from '../../constants/playground.constants';
+import {
+  API_ENDPOINTS,
+  IMAGE_SIZE_OPTIONS,
+  IMAGE_QUALITY_OPTIONS,
+  IMAGE_STYLE_OPTIONS,
+} from '../../constants/playground.constants';
 import { getUserIdFromLocalStorage } from '../../helpers';
 
 const { Title, Text } = Typography;
@@ -48,7 +53,7 @@ const PlaygroundImage = ({
         model: selectedModel,
         group: selectedGroup,
         prompt,
-        n: count,
+        n: count === '' || !Number.isFinite(Number(count)) ? 1 : Number(count),
         size,
         response_format: 'url',
       };
@@ -77,7 +82,17 @@ const PlaygroundImage = ({
     } finally {
       setIsLoading(false);
     }
-  }, [prompt, selectedModel, selectedGroup, imageInterface, count, size, quality, style, editImage]);
+  }, [
+    prompt,
+    selectedModel,
+    selectedGroup,
+    imageInterface,
+    count,
+    size,
+    quality,
+    style,
+    editImage,
+  ]);
 
   return (
     <div style={{ maxWidth: 960, margin: '0 auto', padding: 16 }}>
@@ -102,7 +117,10 @@ const PlaygroundImage = ({
               onChange={onModelChange}
               style={{ width: '100%', marginTop: 4 }}
               filter
-              optionList={models.map((m) => ({ value: m.value, label: m.label }))}
+              optionList={models.map((m) => ({
+                value: m.value,
+                label: m.label,
+              }))}
             />
           </Col>
           <Col span={6}>
@@ -111,7 +129,10 @@ const PlaygroundImage = ({
               value={selectedGroup}
               onChange={onGroupChange}
               style={{ width: '100%', marginTop: 4 }}
-              optionList={groups.map((g) => ({ value: g.value, label: g.label }))}
+              optionList={groups.map((g) => ({
+                value: g.value,
+                label: g.label,
+              }))}
             />
           </Col>
         </Row>
@@ -138,26 +159,72 @@ const PlaygroundImage = ({
         <Row gutter={[8, 8]} style={{ marginTop: 12 }}>
           <Col span={5}>
             <Text strong>{t('尺寸')}</Text>
-            <Select value={size} onChange={setSize} style={{ width: '100%', marginTop: 4 }} optionList={IMAGE_SIZE_OPTIONS.map((s) => ({ value: s, label: s }))} />
+            <Select
+              value={size}
+              onChange={setSize}
+              style={{ width: '100%', marginTop: 4 }}
+              optionList={IMAGE_SIZE_OPTIONS.map((s) => ({
+                value: s,
+                label: s,
+              }))}
+            />
           </Col>
           {imageInterface === 'generations' && (
             <>
               <Col span={5}>
                 <Text strong>{t('质量')}</Text>
-                <Select value={quality} onChange={setQuality} style={{ width: '100%', marginTop: 4 }} optionList={IMAGE_QUALITY_OPTIONS.map((q) => ({ value: q, label: q }))} />
+                <Select
+                  value={quality}
+                  onChange={setQuality}
+                  style={{ width: '100%', marginTop: 4 }}
+                  optionList={IMAGE_QUALITY_OPTIONS.map((q) => ({
+                    value: q,
+                    label: q,
+                  }))}
+                />
               </Col>
               <Col span={5}>
                 <Text strong>{t('风格')}</Text>
-                <Select value={style} onChange={setStyle} style={{ width: '100%', marginTop: 4 }} optionList={IMAGE_STYLE_OPTIONS.map((s) => ({ value: s, label: s }))} />
+                <Select
+                  value={style}
+                  onChange={setStyle}
+                  style={{ width: '100%', marginTop: 4 }}
+                  optionList={IMAGE_STYLE_OPTIONS.map((s) => ({
+                    value: s,
+                    label: s,
+                  }))}
+                />
               </Col>
             </>
           )}
           <Col span={4}>
             <Text strong>{t('数量')}</Text>
-            <Input type='number' min={1} max={4} value={count} onChange={(v) => setCount(Number(v))} style={{ marginTop: 4 }} />
+            <Input
+              type='number'
+              inputMode='numeric'
+              min={1}
+              max={4}
+              value={count}
+              onChange={(v) => setCount(v)}
+              onBlur={() => {
+                const num = Number(count);
+                if (count === '' || !Number.isFinite(num) || num < 1) {
+                  setCount(1);
+                } else if (num > 4) {
+                  setCount(4);
+                }
+              }}
+              style={{ marginTop: 4 }}
+            />
           </Col>
           <Col span={5} style={{ display: 'flex', alignItems: 'flex-end' }}>
-            <Button theme='solid' loading={isLoading} disabled={!prompt.trim()} onClick={handleSubmit} style={{ width: '100%' }}>
+            <Button
+              theme='solid'
+              loading={isLoading}
+              disabled={!prompt.trim()}
+              onClick={handleSubmit}
+              style={{ width: '100%' }}
+            >
               {isLoading ? t('生成中...') : t('生成')}
             </Button>
           </Col>
@@ -167,8 +234,27 @@ const PlaygroundImage = ({
           <Row gutter={[8, 8]} style={{ marginTop: 16 }}>
             {results.data?.map((img, i) => (
               <Col key={i} span={8}>
-                <Card cover={img.url ? <img src={img.url} alt='' style={{ objectFit: 'cover' }} /> : img.b64_json ? <img src={`data:image/png;base64,${img.b64_json}`} alt='' /> : null}>
-                  {img.revised_prompt && <Text type='tertiary' size='small'>{img.revised_prompt}</Text>}
+                <Card
+                  cover={
+                    img.url ? (
+                      <img
+                        src={img.url}
+                        alt=''
+                        style={{ objectFit: 'cover' }}
+                      />
+                    ) : img.b64_json ? (
+                      <img
+                        src={`data:image/png;base64,${img.b64_json}`}
+                        alt=''
+                      />
+                    ) : null
+                  }
+                >
+                  {img.revised_prompt && (
+                    <Text type='tertiary' size='small'>
+                      {img.revised_prompt}
+                    </Text>
+                  )}
                 </Card>
               </Col>
             ))}

@@ -951,6 +951,7 @@ export default function SettingsChannelAffinity(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={KEY_MAX_ENTRIES}
                   label={t('最大条目数')}
                   min={0}
@@ -972,6 +973,7 @@ export default function SettingsChannelAffinity(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={KEY_DEFAULT_TTL}
                   label={t('默认 TTL（秒）')}
                   min={0}
@@ -1219,6 +1221,7 @@ export default function SettingsChannelAffinity(props) {
                 </Col>
                 <Col xs={24} sm={12}>
                   <Form.InputNumber
+                    inputMode='numeric'
                     field='ttl_seconds'
                     label={t('TTL（秒，0 表示默认）')}
                     placeholder='例如 600…'

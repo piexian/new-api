@@ -73,6 +73,7 @@ const EnableDisableUserModal = ({
                 {t('封禁时长（分钟）')}
               </Text>
               <InputNumber
+                inputMode='numeric'
                 value={disableDurationMinutes}
                 onChange={setDisableDurationMinutes}
                 min={1}

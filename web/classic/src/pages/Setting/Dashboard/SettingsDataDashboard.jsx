@@ -125,6 +125,7 @@ export default function DataDashboard(props) {
             <Row>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   label={t('数据看板更新间隔')}
                   step={1}
                   min={1}

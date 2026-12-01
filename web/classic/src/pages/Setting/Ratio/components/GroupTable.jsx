@@ -53,7 +53,11 @@ export function serializeGroupTable(rows) {
 
   rows.forEach((row) => {
     if (!row.name) return;
-    groupRatio[row.name] = row.ratio;
+    const ratioNum =
+      row.ratio === '' || row.ratio === null || row.ratio === undefined
+        ? 0
+        : Number(row.ratio);
+    groupRatio[row.name] = Number.isFinite(ratioNum) ? ratioNum : 0;
     if (row.selectable) {
       userUsableGroups[row.name] = row.description;
     }
@@ -177,9 +181,25 @@ export default function GroupTable({
             size='small'
             min={0}
             step={0.1}
+            inputMode='decimal'
             value={record.ratio}
             style={{ width: '100%' }}
-            onChange={(v) => updateRow(record._id, 'ratio', v ?? 0)}
+            onChange={(v) =>
+              updateRow(
+                record._id,
+                'ratio',
+                v === '' || v === null || v === undefined ? undefined : v,
+              )
+            }
+            onBlur={() => {
+              if (
+                record.ratio === '' ||
+                record.ratio === null ||
+                record.ratio === undefined
+              ) {
+                updateRow(record._id, 'ratio', 0);
+              }
+            }}
           />
         ),
       },

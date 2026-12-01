@@ -266,6 +266,7 @@ const KeyPager = ({
       </div>
       <div className='flex flex-wrap items-center gap-2'>
         <InputNumber
+          inputMode='numeric'
           min={1}
           max={keyCount}
           value={jumpKeyNumber}

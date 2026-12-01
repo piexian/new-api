@@ -386,7 +386,11 @@ const SettingsFriendLinks = ({ options, refresh }) => {
             placeholder='https://... 或 🤖'
           />
           <Form.Input field='description' label={t('描述')} />
-          <Form.InputNumber field='order' label={t('排序')} />
+          <Form.InputNumber
+            inputMode='numeric'
+            field='order'
+            label={t('排序')}
+          />
           <Form.Switch field='enabled' label={t('启用')} />
         </Form>
       </Modal>

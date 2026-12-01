@@ -170,12 +170,13 @@ const MyFundings = ({ t, refreshKey }) => {
   const handleExtend = async () => {
     const funding = extendTarget;
     if (!funding) return;
-    if (!Number.isInteger(extendDays) || extendDays <= 0) {
+    const days = Number(extendDays);
+    if (!Number.isInteger(days) || days <= 0) {
       showError(t('请输入有效的天数'));
       return;
     }
     setExtendTarget(null);
-    await runResolve(funding, 'extend', extendDays);
+    await runResolve(funding, 'extend', days);
   };
 
   const handleConfirmResolve = async () => {
@@ -414,9 +415,12 @@ const MyFundings = ({ t, refreshKey }) => {
           <InputNumber
             min={1}
             precision={0}
+            inputMode='numeric'
             value={extendDays}
             onChange={(v) =>
-              setExtendDays(v === null || v === undefined ? 0 : Number(v))
+              setExtendDays(
+                v === '' || v === null || v === undefined ? undefined : v,
+              )
             }
             style={{ width: '100%' }}
           />

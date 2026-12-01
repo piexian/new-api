@@ -52,7 +52,9 @@ function nestRules(rules) {
   rules.forEach(({ userGroup, usingGroup, ratio }) => {
     if (!userGroup || !usingGroup) return;
     if (!result[userGroup]) result[userGroup] = {};
-    result[userGroup][usingGroup] = ratio;
+    const num =
+      ratio === '' || ratio === null || ratio === undefined ? 0 : Number(ratio);
+    result[userGroup][usingGroup] = Number.isFinite(num) ? num : 0;
   });
   return result;
 }
@@ -149,9 +151,25 @@ function GroupSection({
                 size='small'
                 min={0}
                 step={0.1}
+                inputMode='decimal'
                 value={rule.ratio}
                 style={{ width: 100 }}
-                onChange={(v) => onUpdate(rule._id, 'ratio', v ?? 0)}
+                onChange={(v) =>
+                  onUpdate(
+                    rule._id,
+                    'ratio',
+                    v === '' || v === null || v === undefined ? undefined : v,
+                  )
+                }
+                onBlur={() => {
+                  if (
+                    rule.ratio === '' ||
+                    rule.ratio === null ||
+                    rule.ratio === undefined
+                  ) {
+                    onUpdate(rule._id, 'ratio', 0);
+                  }
+                }}
               />
               <Popconfirm
                 title={t('确认删除该规则？')}

@@ -448,6 +448,7 @@ const LoanRecordsTab = () => {
     <Card className='!rounded-2xl'>
       <div className='flex flex-col md:flex-row gap-2 mb-4'>
         <InputNumber
+          inputMode='numeric'
           value={userId}
           placeholder={t('输入用户ID')}
           onChange={(v) => setUserId(v)}
@@ -572,6 +573,7 @@ const LoanApplicationsTab = () => {
     <Card className='!rounded-2xl'>
       <div className='flex flex-col md:flex-row gap-2 mb-4'>
         <InputNumber
+          inputMode='numeric'
           value={userId}
           placeholder={t('输入用户ID')}
           onChange={(v) => setUserId(v)}
@@ -1022,12 +1024,14 @@ const LoanFundingsTab = () => {
     <Card className='!rounded-2xl'>
       <div className='flex flex-col md:flex-row gap-2 mb-4'>
         <InputNumber
+          inputMode='numeric'
           value={lenderId}
           placeholder={t('输入放贷人ID')}
           onChange={(v) => setLenderId(v)}
           style={{ maxWidth: 180 }}
         />
         <InputNumber
+          inputMode='numeric'
           value={loanUserId}
           placeholder={t('输入借款人ID')}
           onChange={(v) => setLoanUserId(v)}

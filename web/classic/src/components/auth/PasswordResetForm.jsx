@@ -27,7 +27,7 @@ import {
   getSystemName,
 } from '../../helpers';
 import Turnstile from 'react-turnstile';
-import { Button, Card, Form, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, Form, Input, Typography } from '@douyinfe/semi-ui';
 import { IconMail } from '@douyinfe/semi-icons';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -138,15 +138,15 @@ const PasswordResetForm = () => {
               </div>
               <div className='px-2 py-8'>
                 <Form className='space-y-3'>
-                  <Form.Input
-                    field='email'
-                    label={t('邮箱')}
-                    placeholder={t('请输入您的邮箱地址')}
-                    name='email'
-                    value={email}
-                    onChange={handleChange}
-                    prefix={<IconMail />}
-                  />
+                  <Form.Slot label={t('邮箱')}>
+                    <Input
+                      placeholder={t('请输入您的邮箱地址')}
+                      name='email'
+                      value={email}
+                      onChange={handleChange}
+                      prefix={<IconMail />}
+                    />
+                  </Form.Slot>
 
                   <div className='space-y-2 pt-2'>
                     <Button

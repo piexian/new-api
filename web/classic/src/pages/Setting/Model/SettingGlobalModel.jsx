@@ -223,6 +223,7 @@ export default function SettingGlobalModel(props) {
                 </Col>
                 <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                   <Form.InputNumber
+                    inputMode='numeric'
                     label={t('Ping间隔（秒）')}
                     field={'general_setting.ping_interval_seconds'}
                     onChange={(value) =>

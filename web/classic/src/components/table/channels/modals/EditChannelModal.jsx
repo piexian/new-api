@@ -3100,6 +3100,7 @@ const EditChannelModal = (props) => {
                   <Row gutter={12}>
                     <Col span={12}>
                       <Form.InputNumber
+                        inputMode='numeric'
                         field='priority'
                         label={t('渠道优先级')}
                         placeholder={t('渠道优先级')}
@@ -3112,6 +3113,7 @@ const EditChannelModal = (props) => {
                     </Col>
                     <Col span={12}>
                       <Form.InputNumber
+                        inputMode='numeric'
                         field='weight'
                         label={t('渠道权重')}
                         placeholder={t('渠道权重')}
@@ -5096,22 +5098,22 @@ const EditChannelModal = (props) => {
                       />
 
                       {/* Custom Model Name - Core Config */}
-                      <Form.Input
-                        field='custom_model'
-                        label={t('自定义模型名称')}
-                        placeholder={t('输入自定义模型名称')}
-                        onChange={(value) => setCustomModel(value.trim())}
-                        value={customModel}
-                        suffix={
-                          <Button
-                            size='small'
-                            type='primary'
-                            onClick={addCustomModels}
-                          >
-                            {t('填入')}
-                          </Button>
-                        }
-                      />
+                      <Form.Slot label={t('自定义模型名称')}>
+                        <Input
+                          placeholder={t('输入自定义模型名称')}
+                          onChange={(value) => setCustomModel(value)}
+                          value={customModel}
+                          suffix={
+                            <Button
+                              size='small'
+                              type='primary'
+                              onClick={addCustomModels}
+                            >
+                              {t('填入')}
+                            </Button>
+                          }
+                        />
+                      </Form.Slot>
 
                       {/* Groups - Core Config */}
                       <Form.Select

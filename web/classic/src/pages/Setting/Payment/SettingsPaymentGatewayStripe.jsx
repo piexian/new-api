@@ -233,6 +233,7 @@ export default function SettingsPaymentGateway(props) {
           >
             <Col xs={24} sm={24} md={8} lg={8} xl={8}>
               <Form.InputNumber
+                inputMode='decimal'
                 field='StripeUnitPrice'
                 precision={2}
                 label={t('充值价格（x元/美金）')}
@@ -242,6 +243,7 @@ export default function SettingsPaymentGateway(props) {
             </Col>
             <Col xs={24} sm={24} md={8} lg={8} xl={8}>
               <Form.InputNumber
+                inputMode='numeric'
                 field='StripeMinTopUp'
                 label={t('最低充值美元数量')}
                 placeholder={t('例如：2，就是最低充值2$')}

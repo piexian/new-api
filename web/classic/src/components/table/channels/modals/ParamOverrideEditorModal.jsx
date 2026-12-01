@@ -2445,14 +2445,13 @@ const ParamOverrideEditorModal = ({ visible, value, onSave, onCancel }) => {
                                                 returnErrorDraft.statusCode ??
                                                   '',
                                               )}
+                                              inputMode='numeric'
                                               placeholder='400'
                                               onChange={(nextValue) =>
                                                 updateReturnErrorDraft(
                                                   selectedOperation.id,
                                                   {
-                                                    statusCode:
-                                                      parseInt(nextValue, 10) ||
-                                                      400,
+                                                    statusCode: nextValue,
                                                   },
                                                 )
                                               }

@@ -527,6 +527,7 @@ const CustomOAuthSetting = ({ serverAddress }) => {
     };
     if (presetConfig.needsBaseUrl === false) {
       setBaseUrl('');
+      formApiRef.current?.setValue('base_url', '');
       newValues.authorization_endpoint = presetConfig.authorization_endpoint;
       newValues.token_endpoint = presetConfig.token_endpoint;
       newValues.user_info_endpoint = presetConfig.user_info_endpoint;
@@ -782,7 +783,6 @@ const CustomOAuthSetting = ({ serverAddress }) => {
                   field='base_url'
                   label={t('发行者 URL（Issuer URL）')}
                   placeholder={t('例如：https://gitea.example.com')}
-                  value={baseUrl}
                   onChange={handleBaseUrlChange}
                   disabled={
                     selectedPreset &&
@@ -1077,10 +1077,6 @@ const CustomOAuthSetting = ({ serverAddress }) => {
                   <Col span={24}>
                     <Form.TextArea
                       field='access_policy'
-                      value={formValues.access_policy || ''}
-                      onChange={(value) =>
-                        mergeFormValues({ access_policy: value })
-                      }
                       label={t('准入策略 JSON（可选）')}
                       rows={6}
                       placeholder={`{
@@ -1119,10 +1115,6 @@ const CustomOAuthSetting = ({ serverAddress }) => {
                   <Col span={24}>
                     <Form.Input
                       field='access_denied_message'
-                      value={formValues.access_denied_message || ''}
-                      onChange={(value) =>
-                        mergeFormValues({ access_denied_message: value })
-                      }
                       label={t('拒绝提示模板（可选）')}
                       placeholder={t(
                         '例如：需要等级 {{required}}，你当前等级 {{current}}',

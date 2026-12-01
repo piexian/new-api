@@ -244,7 +244,8 @@ const CreateOfferDialog = ({ t, visible, onClose, onCreated }) => {
           <InputNumber
             min={0}
             precision={2}
-            value={amount === '' ? undefined : Number(amount)}
+            inputMode='decimal'
+            value={amount === '' ? undefined : amount}
             onChange={(v) =>
               setAmount(v === null || v === undefined ? '' : String(v))
             }
@@ -266,7 +267,8 @@ const CreateOfferDialog = ({ t, visible, onClose, onCreated }) => {
                 <InputNumber
                   min={0}
                   precision={2}
-                  value={rateMin === '' ? undefined : Number(rateMin)}
+                  inputMode='decimal'
+                  value={rateMin === '' ? undefined : rateMin}
                   onChange={(v) =>
                     setRateMin(v === null || v === undefined ? '' : String(v))
                   }
@@ -280,7 +282,8 @@ const CreateOfferDialog = ({ t, visible, onClose, onCreated }) => {
                 <InputNumber
                   min={0}
                   precision={2}
-                  value={rateMax === '' ? undefined : Number(rateMax)}
+                  inputMode='decimal'
+                  value={rateMax === '' ? undefined : rateMax}
                   onChange={(v) =>
                     setRateMax(v === null || v === undefined ? '' : String(v))
                   }
@@ -295,7 +298,8 @@ const CreateOfferDialog = ({ t, visible, onClose, onCreated }) => {
               <InputNumber
                 min={0}
                 precision={2}
-                value={perLoanCap === '' ? undefined : Number(perLoanCap)}
+                inputMode='decimal'
+                value={perLoanCap === '' ? undefined : perLoanCap}
                 onChange={(v) =>
                   setPerLoanCap(v === null || v === undefined ? '' : String(v))
                 }
@@ -315,7 +319,8 @@ const CreateOfferDialog = ({ t, visible, onClose, onCreated }) => {
             <InputNumber
               min={0}
               precision={2}
-              value={rateFixed === '' ? undefined : Number(rateFixed)}
+              inputMode='decimal'
+              value={rateFixed === '' ? undefined : rateFixed}
               onChange={(v) =>
                 setRateFixed(v === null || v === undefined ? '' : String(v))
               }
@@ -335,7 +340,8 @@ const CreateOfferDialog = ({ t, visible, onClose, onCreated }) => {
             min={-50}
             max={100}
             precision={0}
-            value={minCreditScore === '' ? undefined : Number(minCreditScore)}
+            inputMode='numeric'
+            value={minCreditScore === '' ? undefined : minCreditScore}
             onChange={(v) =>
               setMinCreditScore(v === null || v === undefined ? '' : String(v))
             }
@@ -354,9 +360,8 @@ const CreateOfferDialog = ({ t, visible, onClose, onCreated }) => {
             <InputNumber
               min={0}
               precision={2}
-              value={
-                fastRepayPenalty === '' ? undefined : Number(fastRepayPenalty)
-              }
+              inputMode='decimal'
+              value={fastRepayPenalty === '' ? undefined : fastRepayPenalty}
               onChange={(v) =>
                 setFastRepayPenalty(
                   v === null || v === undefined ? '' : String(v),
@@ -379,10 +384,9 @@ const CreateOfferDialog = ({ t, visible, onClose, onCreated }) => {
               min={0}
               max={365}
               precision={0}
+              inputMode='numeric'
               value={
-                fastRepayWindowDays === ''
-                  ? undefined
-                  : Number(fastRepayWindowDays)
+                fastRepayWindowDays === '' ? undefined : fastRepayWindowDays
               }
               onChange={(v) =>
                 setFastRepayWindowDays(

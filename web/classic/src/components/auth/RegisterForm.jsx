@@ -41,6 +41,7 @@ import {
   Divider,
   Form,
   Icon,
+  Input,
   Modal,
 } from '@douyinfe/semi-ui';
 import Title from '@douyinfe/semi-ui/lib/es/typography/title';
@@ -635,15 +636,15 @@ const RegisterForm = () => {
             <div className='px-2 py-8'>
               {showInviteCodeInput && (
                 <Form className='mb-4'>
-                  <Form.Input
-                    field='aff_code'
-                    label={t('邀请码或注册码')}
-                    placeholder={t('请输入邀请码或注册码')}
-                    name='aff_code'
-                    value={inputs.aff_code}
-                    onChange={(value) => handleChange('aff_code', value)}
-                    prefix={<IconKey />}
-                  />
+                  <Form.Slot label={t('邀请码或注册码')}>
+                    <Input
+                      placeholder={t('请输入邀请码或注册码')}
+                      name='aff_code'
+                      value={inputs.aff_code}
+                      onChange={(value) => handleChange('aff_code', value)}
+                      prefix={<IconKey />}
+                    />
+                  </Form.Slot>
                 </Form>
               )}
 
@@ -1072,15 +1073,15 @@ const RegisterForm = () => {
         </div>
 
         <Form>
-          <Form.Input
-            field='wechat_verification_code'
-            placeholder={t('验证码')}
-            label={t('验证码')}
-            value={inputs.wechat_verification_code}
-            onChange={(value) =>
-              handleChange('wechat_verification_code', value)
-            }
-          />
+          <Form.Slot label={t('验证码')}>
+            <Input
+              placeholder={t('验证码')}
+              value={inputs.wechat_verification_code}
+              onChange={(value) =>
+                handleChange('wechat_verification_code', value)
+              }
+            />
+          </Form.Slot>
         </Form>
       </Modal>
     );

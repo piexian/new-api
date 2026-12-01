@@ -510,6 +510,7 @@ function UserTokenEditor({
                   {!isEdit && (
                     <Col span={24}>
                       <Form.InputNumber
+                        inputMode='numeric'
                         field='tokenCount'
                         label={t('新建数量')}
                         min={1}
@@ -547,13 +548,19 @@ function UserTokenEditor({
                       disabled={values.unlimited_quota}
                       min={0}
                       step={0.000001}
+                      inputMode='decimal'
                       onChange={(val) => {
-                        const amount = val === '' || val == null ? 0 : val;
-                        formApiRef.current?.setValue('remain_amount', amount);
-                        formApiRef.current?.setValue(
-                          'remain_quota',
-                          displayAmountToQuota(amount),
-                        );
+                        if (val === '' || val == null) {
+                          formApiRef.current?.setValue('remain_quota', '');
+                          return;
+                        }
+                        const num = Number(val);
+                        if (Number.isFinite(num)) {
+                          formApiRef.current?.setValue(
+                            'remain_quota',
+                            displayAmountToQuota(num),
+                          );
+                        }
                       }}
                       style={{ width: '100%' }}
                       showClear
@@ -580,18 +587,24 @@ function UserTokenEditor({
                         disabled={values.unlimited_quota}
                         min={0}
                         step={500000}
+                        inputMode='numeric'
                         rules={
                           values.unlimited_quota
                             ? []
                             : [{ required: true, message: t('请输入额度') }]
                         }
                         onChange={(val) => {
-                          const quota = val === '' || val == null ? 0 : val;
-                          formApiRef.current?.setValue('remain_quota', quota);
-                          formApiRef.current?.setValue(
-                            'remain_amount',
-                            Number(quotaToDisplayAmount(quota).toFixed(6)),
-                          );
+                          if (val === '' || val == null) {
+                            formApiRef.current?.setValue('remain_amount', '');
+                            return;
+                          }
+                          const num = Number(val);
+                          if (Number.isFinite(num)) {
+                            formApiRef.current?.setValue(
+                              'remain_amount',
+                              Number(quotaToDisplayAmount(num).toFixed(6)),
+                            );
+                          }
                         }}
                         style={{ width: '100%' }}
                         showClear
@@ -661,6 +674,7 @@ function UserTokenEditor({
                   </Col>
                   <Col span={12}>
                     <Form.InputNumber
+                      inputMode='numeric'
                       field='rate_limit'
                       label={t('自定义RPM')}
                       min={0}
@@ -673,6 +687,7 @@ function UserTokenEditor({
                   </Col>
                   <Col span={12}>
                     <Form.InputNumber
+                      inputMode='numeric'
                       field='ip_rate_limit'
                       label={t('单IP每分钟请求数限制')}
                       min={0}

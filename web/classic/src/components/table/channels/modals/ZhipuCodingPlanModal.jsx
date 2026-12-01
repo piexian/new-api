@@ -124,6 +124,94 @@ const resolveKeyStatusMeta = (payload, t) => {
   return { color: 'green', label: t('启用') };
 };
 
+const handleChannelKeyJumpKeyDown = (event, onConfirmJump) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    onConfirmJump();
+  }
+};
+
+const ChannelKeyPager = ({
+  currentKeyIndex: pagerCurrentKeyIndex,
+  jumpKeyNumber: pagerJumpKeyNumber,
+  keyCount: pagerKeyCount,
+  keyMeta: pagerKeyMeta,
+  loading: pagerLoading,
+  onJump: pagerOnJump,
+  onNext: pagerOnNext,
+  onPrev: pagerOnPrev,
+  payload: pagerPayload,
+  setJumpKeyNumber: setPagerJumpKeyNumber,
+  t: pagerT,
+}) => {
+  const handleJumpKeyDown = useCallback(
+    (event) => handleChannelKeyJumpKeyDown(event, pagerOnJump),
+    [pagerOnJump],
+  );
+
+  return (
+    <div className='flex flex-col gap-3 rounded-lg border border-semi-color-border bg-semi-color-bg-0 p-3 sm:flex-row sm:items-center sm:justify-between'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <Button
+          size='small'
+          theme='outline'
+          onClick={pagerOnPrev}
+          disabled={pagerLoading || pagerCurrentKeyIndex <= 0}
+        >
+          {pagerT('上一页')}
+        </Button>
+        <Tag color='blue' type='light'>
+          {pagerPayload?.key_label || `Key #${pagerCurrentKeyIndex + 1}`}
+        </Tag>
+        <Tag color={pagerKeyMeta.color} type='light'>
+          {pagerKeyMeta.label}
+        </Tag>
+        <Text type='tertiary' size='small'>
+          {pagerT('第 {{current}} / {{total}} 个密钥', {
+            current: pagerCurrentKeyIndex + 1,
+            total: pagerKeyCount,
+          })}
+        </Text>
+        {pagerPayload?.disabled_reason && (
+          <Text type='danger' size='small'>
+            {pagerT('原因')}: {pagerPayload.disabled_reason}
+          </Text>
+        )}
+      </div>
+      <div className='flex flex-wrap items-center gap-2'>
+        <InputNumber
+          min={1}
+          max={pagerKeyCount}
+          inputMode='numeric'
+          value={pagerJumpKeyNumber}
+          size='small'
+          disabled={pagerLoading}
+          style={{ width: 112 }}
+          placeholder={pagerT('密钥编号')}
+          onChange={(value) => setPagerJumpKeyNumber(value)}
+          onKeyDown={handleJumpKeyDown}
+        />
+        <Button
+          size='small'
+          theme='outline'
+          onClick={pagerOnJump}
+          disabled={pagerLoading}
+        >
+          {pagerT('跳转')}
+        </Button>
+        <Button
+          size='small'
+          theme='outline'
+          onClick={pagerOnNext}
+          disabled={pagerLoading || pagerCurrentKeyIndex >= pagerKeyCount - 1}
+        >
+          {pagerT('下一页')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 const KeyPager = ({
   t,
   payload,
@@ -135,93 +223,6 @@ const KeyPager = ({
   onNext,
   onJump,
 }) => {
-  const handleChannelKeyJumpKeyDown = (event, onConfirmJump) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      onConfirmJump();
-    }
-  };
-
-  const ChannelKeyPager = ({
-    currentKeyIndex: pagerCurrentKeyIndex,
-    jumpKeyNumber: pagerJumpKeyNumber,
-    keyCount: pagerKeyCount,
-    keyMeta: pagerKeyMeta,
-    loading: pagerLoading,
-    onJump: pagerOnJump,
-    onNext: pagerOnNext,
-    onPrev: pagerOnPrev,
-    payload: pagerPayload,
-    setJumpKeyNumber: setPagerJumpKeyNumber,
-    t: pagerT,
-  }) => {
-    const handleJumpKeyDown = useCallback(
-      (event) => handleChannelKeyJumpKeyDown(event, pagerOnJump),
-      [pagerOnJump],
-    );
-
-    return (
-      <div className='flex flex-col gap-3 rounded-lg border border-semi-color-border bg-semi-color-bg-0 p-3 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Button
-            size='small'
-            theme='outline'
-            onClick={pagerOnPrev}
-            disabled={pagerLoading || pagerCurrentKeyIndex <= 0}
-          >
-            {pagerT('上一页')}
-          </Button>
-          <Tag color='blue' type='light'>
-            {pagerPayload?.key_label || `Key #${pagerCurrentKeyIndex + 1}`}
-          </Tag>
-          <Tag color={pagerKeyMeta.color} type='light'>
-            {pagerKeyMeta.label}
-          </Tag>
-          <Text type='tertiary' size='small'>
-            {pagerT('第 {{current}} / {{total}} 个密钥', {
-              current: pagerCurrentKeyIndex + 1,
-              total: pagerKeyCount,
-            })}
-          </Text>
-          {pagerPayload?.disabled_reason && (
-            <Text type='danger' size='small'>
-              {pagerT('原因')}: {pagerPayload.disabled_reason}
-            </Text>
-          )}
-        </div>
-        <div className='flex flex-wrap items-center gap-2'>
-          <InputNumber
-            min={1}
-            max={pagerKeyCount}
-            value={pagerJumpKeyNumber}
-            size='small'
-            disabled={pagerLoading}
-            style={{ width: 112 }}
-            placeholder={pagerT('密钥编号')}
-            onChange={(value) => setPagerJumpKeyNumber(value)}
-            onKeyDown={handleJumpKeyDown}
-          />
-          <Button
-            size='small'
-            theme='outline'
-            onClick={pagerOnJump}
-            disabled={pagerLoading}
-          >
-            {pagerT('跳转')}
-          </Button>
-          <Button
-            size='small'
-            theme='outline'
-            onClick={pagerOnNext}
-            disabled={pagerLoading || pagerCurrentKeyIndex >= pagerKeyCount - 1}
-          >
-            {pagerT('下一页')}
-          </Button>
-        </div>
-      </div>
-    );
-  };
-
   const keyCount = Math.max(Number(payload?.key_count || 1), 1);
   if (keyCount <= 1) {
     return null;

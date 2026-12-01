@@ -13,7 +13,11 @@ import {
   RadioGroup,
 } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
-import { API_ENDPOINTS, AUDIO_VOICE_OPTIONS, AUDIO_FORMAT_OPTIONS } from '../../constants/playground.constants';
+import {
+  API_ENDPOINTS,
+  AUDIO_VOICE_OPTIONS,
+  AUDIO_FORMAT_OPTIONS,
+} from '../../constants/playground.constants';
 import { getUserIdFromLocalStorage } from '../../helpers';
 
 const { Text } = Typography;
@@ -56,7 +60,8 @@ const PlaygroundAudio = ({
           input: ttsText,
           voice,
           response_format: format,
-          speed,
+          speed:
+            speed === '' || !Number.isFinite(Number(speed)) ? 1 : Number(speed),
         }),
       });
       if (!res.ok) {
@@ -125,7 +130,10 @@ const PlaygroundAudio = ({
               onChange={onModelChange}
               style={{ width: '100%', marginTop: 4 }}
               filter
-              optionList={models.map((m) => ({ value: m.value, label: m.label }))}
+              optionList={models.map((m) => ({
+                value: m.value,
+                label: m.label,
+              }))}
             />
           </Col>
           <Col span={6}>
@@ -134,7 +142,10 @@ const PlaygroundAudio = ({
               value={selectedGroup}
               onChange={onGroupChange}
               style={{ width: '100%', marginTop: 4 }}
-              optionList={groups.map((g) => ({ value: g.value, label: g.label }))}
+              optionList={groups.map((g) => ({
+                value: g.value,
+                label: g.label,
+              }))}
             />
           </Col>
         </Row>
@@ -156,7 +167,10 @@ const PlaygroundAudio = ({
                   value={voice}
                   onChange={setVoice}
                   style={{ width: '100%', marginTop: 4 }}
-                  optionList={AUDIO_VOICE_OPTIONS.map((v) => ({ value: v, label: v }))}
+                  optionList={AUDIO_VOICE_OPTIONS.map((v) => ({
+                    value: v,
+                    label: v,
+                  }))}
                 />
               </Col>
               <Col span={5}>
@@ -165,18 +179,30 @@ const PlaygroundAudio = ({
                   value={format}
                   onChange={setFormat}
                   style={{ width: '100%', marginTop: 4 }}
-                  optionList={AUDIO_FORMAT_OPTIONS.map((f) => ({ value: f, label: f }))}
+                  optionList={AUDIO_FORMAT_OPTIONS.map((f) => ({
+                    value: f,
+                    label: f,
+                  }))}
                 />
               </Col>
               <Col span={5}>
                 <Text strong>{t('语速')}</Text>
                 <Input
                   type='number'
+                  inputMode='decimal'
                   min={0.25}
                   max={4}
                   step={0.25}
                   value={speed}
-                  onChange={(v) => setSpeed(Number(v))}
+                  onChange={(v) => setSpeed(v)}
+                  onBlur={() => {
+                    const num = Number(speed);
+                    if (speed === '' || !Number.isFinite(num) || num < 0.25) {
+                      setSpeed(1);
+                    } else if (num > 4) {
+                      setSpeed(4);
+                    }
+                  }}
                   style={{ marginTop: 4 }}
                 />
               </Col>
@@ -195,7 +221,12 @@ const PlaygroundAudio = ({
 
             {audioUrl && (
               <div style={{ marginTop: 16 }}>
-                <audio ref={audioRef} src={audioUrl} controls style={{ width: '100%' }} />
+                <audio
+                  ref={audioRef}
+                  src={audioUrl}
+                  controls
+                  style={{ width: '100%' }}
+                />
               </div>
             )}
           </>
@@ -226,7 +257,9 @@ const PlaygroundAudio = ({
                   <Text>{transcription.text}</Text>
                 </div>
                 {transcription.segments && (
-                  <div style={{ marginTop: 8, maxHeight: 300, overflow: 'auto' }}>
+                  <div
+                    style={{ marginTop: 8, maxHeight: 300, overflow: 'auto' }}
+                  >
                     {transcription.segments.map((seg, i) => (
                       <div key={i} style={{ marginBottom: 4 }}>
                         <Text type='tertiary' size='small'>

@@ -1954,6 +1954,7 @@ const SystemSetting = () => {
                     </Col>
                     <Col xs={24} sm={24} md={12} lg={12} xl={12}>
                       <Form.InputNumber
+                        inputMode='numeric'
                         field='QuotaRemindThreshold'
                         label={t('默认提醒阈值')}
                         min={0}
@@ -2122,6 +2123,7 @@ const SystemSetting = () => {
                         field='GitHubMinimumAccountAge'
                         label={t('GitHub 账号最小注册时间')}
                         type='number'
+                        inputMode='numeric'
                         min={0}
                         extraText={t(
                           '仅限制 GitHub OAuth 新用户注册，填 0 表示关闭限制',

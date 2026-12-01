@@ -143,6 +143,7 @@ const ProbeGuardTab = () => {
           <Form.Switch field='enabled' label={t('启用')} />
           <Form.Switch field='dry_run' label={t('仅记录（不实际封禁）')} />
           <Form.InputNumber
+            inputMode='numeric'
             field='window_seconds'
             label={t('窗口时间（秒）')}
             min={1}
@@ -150,6 +151,7 @@ const ProbeGuardTab = () => {
             step={1}
           />
           <Form.InputNumber
+            inputMode='numeric'
             field='distinct_model_count'
             label={t('触发模型数')}
             min={2}
@@ -167,6 +169,7 @@ const ProbeGuardTab = () => {
             onChange={setBanDimension}
           />
           <Form.InputNumber
+            inputMode='numeric'
             field='first_ip_ban_minutes'
             label={t('首次封禁时长（分钟）')}
             min={1}
@@ -174,6 +177,7 @@ const ProbeGuardTab = () => {
             step={1}
           />
           <Form.InputNumber
+            inputMode='numeric'
             field='second_ip_ban_minutes'
             label={t('再次封禁时长（分钟）')}
             min={1}
@@ -181,6 +185,7 @@ const ProbeGuardTab = () => {
             step={1}
           />
           <Form.InputNumber
+            inputMode='numeric'
             field='permanent_offense_count'
             label={t('永久封禁违规次数')}
             min={1}
@@ -188,6 +193,7 @@ const ProbeGuardTab = () => {
             step={1}
           />
           <Form.InputNumber
+            inputMode='numeric'
             field='offense_dedupe_seconds'
             label={t('违规去重时间（秒）')}
             min={0}
@@ -205,6 +211,7 @@ const ProbeGuardTab = () => {
             label={t('重复小请求检测')}
           />
           <Form.InputNumber
+            inputMode='numeric'
             field='tiny_max_prompt_tokens'
             label={t('小请求最大输入Token数')}
             min={1}
@@ -212,6 +219,7 @@ const ProbeGuardTab = () => {
             step={1}
           />
           <Form.InputNumber
+            inputMode='numeric'
             field='tiny_repeat_count'
             label={t('小请求重复次数阈值')}
             min={2}
@@ -219,6 +227,7 @@ const ProbeGuardTab = () => {
             step={1}
           />
           <Form.InputNumber
+            inputMode='numeric'
             field='tiny_max_shape_count'
             label={t('小请求最大形状数')}
             min={1}
@@ -233,6 +242,7 @@ const ProbeGuardTab = () => {
           />
           <Form.Switch field='slow_scan_enabled' label={t('低速扫描检测')} />
           <Form.InputNumber
+            inputMode='numeric'
             field='slow_scan_window_seconds'
             label={t('低速扫描窗口（秒）')}
             min={60}
@@ -240,6 +250,7 @@ const ProbeGuardTab = () => {
             step={1}
           />
           <Form.InputNumber
+            inputMode='numeric'
             field='slow_scan_distinct_model_count'
             label={t('低速扫描模型数阈值')}
             min={2}

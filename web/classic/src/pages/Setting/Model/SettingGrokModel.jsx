@@ -134,6 +134,7 @@ export default function SettingGrokModel(props) {
           <Row>
             <Col xs={24} sm={12} md={8} lg={8} xl={8}>
               <Form.InputNumber
+                inputMode='decimal'
                 label={t('违规扣费金额')}
                 field={'grok.violation_deduction_amount'}
                 min={0}

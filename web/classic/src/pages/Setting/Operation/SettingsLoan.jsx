@@ -205,6 +205,7 @@ export default function SettingsLoan(props) {
     return (
       <>
         <InputNumber
+          inputMode='decimal'
           value={usdInputs[name]}
           onChange={handleUsdChange(name)}
           min={0}
@@ -430,6 +431,7 @@ export default function SettingsLoan(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='decimal'
                   field={'loan_setting.daily_rate'}
                   label={t('日利率')}
                   placeholder={'0.001'}
@@ -444,6 +446,7 @@ export default function SettingsLoan(props) {
             <Row gutter={16}>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='decimal'
                   field={'loan_setting.repay_fee_rate'}
                   label={t('提前还款手续费率')}
                   placeholder={'0.0001'}
@@ -458,6 +461,7 @@ export default function SettingsLoan(props) {
               </Col>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   field={'loan_setting.min_register_days'}
                   label={t('最小注册天数')}
                   placeholder={'0'}
@@ -530,6 +534,7 @@ export default function SettingsLoan(props) {
                           }
                         />
                         <InputNumber
+                          inputMode='numeric'
                           value={row.context_window}
                           placeholder={t('上下文窗口')}
                           min={1}
@@ -582,6 +587,7 @@ export default function SettingsLoan(props) {
                 </Col>
                 <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                   <Form.InputNumber
+                    inputMode='decimal'
                     field={'loan_setting.ai_min_rate'}
                     label={t('AI 最低日利率')}
                     placeholder={'0.0005'}
@@ -593,6 +599,7 @@ export default function SettingsLoan(props) {
                 </Col>
                 <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                   <Form.InputNumber
+                    inputMode='numeric'
                     field={'loan_setting.ai_max_grace_days'}
                     label={t('AI 最长免息天数')}
                     placeholder={'30'}
@@ -608,6 +615,7 @@ export default function SettingsLoan(props) {
               <Row gutter={16}>
                 <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                   <Form.InputNumber
+                    inputMode='numeric'
                     field={'loan_setting.ai_max_active_applications'}
                     label={t('每用户最大进行中申请数')}
                     placeholder={'1'}
@@ -620,6 +628,7 @@ export default function SettingsLoan(props) {
                 </Col>
                 <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                   <Form.InputNumber
+                    inputMode='numeric'
                     field={'loan_setting.ai_daily_limit'}
                     label={t('每用户每日申请上限')}
                     placeholder={'3'}
@@ -630,6 +639,7 @@ export default function SettingsLoan(props) {
                 </Col>
                 <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                   <Form.InputNumber
+                    inputMode='numeric'
                     field={'loan_setting.ai_max_rounds'}
                     label={t('最大对话轮数')}
                     placeholder={'10'}
@@ -642,6 +652,7 @@ export default function SettingsLoan(props) {
               <Row gutter={16}>
                 <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                   <Form.InputNumber
+                    inputMode='numeric'
                     field={'loan_setting.ai_max_output'}
                     label={t('最大输出 Tokens')}
                     placeholder={'2048'}
@@ -669,6 +680,7 @@ export default function SettingsLoan(props) {
                         }}
                       >
                         <InputNumber
+                          inputMode='numeric'
                           value={row.min_score}
                           placeholder={t('最低信用分')}
                           precision={0}
@@ -678,6 +690,7 @@ export default function SettingsLoan(props) {
                           }
                         />
                         <InputNumber
+                          inputMode='decimal'
                           value={row.max_total_usd}
                           placeholder={t('档位上限（美元）')}
                           min={0}

@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import React, {
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+  useEffect,
+} from 'react';
 import {
   Button,
   Input,
@@ -69,14 +75,23 @@ function parseRows(str, mode) {
   return { rows, valid: true };
 }
 
+function toNumberOrFallback(value, fallback) {
+  if (value === '' || value === null || value === undefined) return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 function serializeRows(rows, mode) {
   const obj = {};
   rows.forEach((row) => {
     if (!row.name) return;
     obj[row.name] =
       mode === 'concurrency'
-        ? (row.maxConcurrent ?? 0)
-        : [row.maxRequests ?? 0, row.maxSuccess ?? 1];
+        ? toNumberOrFallback(row.maxConcurrent, 0)
+        : [
+            toNumberOrFallback(row.maxRequests, 0),
+            toNumberOrFallback(row.maxSuccess, 1),
+          ];
   });
   return JSON.stringify(obj, null, 2);
 }
@@ -175,9 +190,25 @@ export default function GroupLimitEditor({ value, onChange, mode = 'rate' }) {
                 min={0}
                 max={MAX_LIMIT}
                 step={1}
+                inputMode='numeric'
                 value={record.maxConcurrent}
                 style={{ width: '100%' }}
-                onChange={(v) => updateRow(record._id, 'maxConcurrent', v ?? 0)}
+                onChange={(v) =>
+                  updateRow(
+                    record._id,
+                    'maxConcurrent',
+                    v === '' || v === null || v === undefined ? undefined : v,
+                  )
+                }
+                onBlur={() => {
+                  if (
+                    record.maxConcurrent === '' ||
+                    record.maxConcurrent === null ||
+                    record.maxConcurrent === undefined
+                  ) {
+                    updateRow(record._id, 'maxConcurrent', 0);
+                  }
+                }}
               />
             ),
           },
@@ -194,9 +225,25 @@ export default function GroupLimitEditor({ value, onChange, mode = 'rate' }) {
                 min={0}
                 max={MAX_LIMIT}
                 step={1}
+                inputMode='numeric'
                 value={record.maxRequests}
                 style={{ width: '100%' }}
-                onChange={(v) => updateRow(record._id, 'maxRequests', v ?? 0)}
+                onChange={(v) =>
+                  updateRow(
+                    record._id,
+                    'maxRequests',
+                    v === '' || v === null || v === undefined ? undefined : v,
+                  )
+                }
+                onBlur={() => {
+                  if (
+                    record.maxRequests === '' ||
+                    record.maxRequests === null ||
+                    record.maxRequests === undefined
+                  ) {
+                    updateRow(record._id, 'maxRequests', 0);
+                  }
+                }}
               />
             ),
           },
@@ -211,9 +258,25 @@ export default function GroupLimitEditor({ value, onChange, mode = 'rate' }) {
                 min={1}
                 max={MAX_LIMIT}
                 step={1}
+                inputMode='numeric'
                 value={record.maxSuccess}
                 style={{ width: '100%' }}
-                onChange={(v) => updateRow(record._id, 'maxSuccess', v ?? 1)}
+                onChange={(v) =>
+                  updateRow(
+                    record._id,
+                    'maxSuccess',
+                    v === '' || v === null || v === undefined ? undefined : v,
+                  )
+                }
+                onBlur={() => {
+                  if (
+                    record.maxSuccess === '' ||
+                    record.maxSuccess === null ||
+                    record.maxSuccess === undefined
+                  ) {
+                    updateRow(record._id, 'maxSuccess', 1);
+                  }
+                }}
               />
             ),
           },
@@ -263,7 +326,9 @@ export default function GroupLimitEditor({ value, onChange, mode = 'rate' }) {
     return (
       <Banner
         type='warning'
-        description={t('当前 JSON 无法解析，请切换到 JSON 模式修复后再使用可视化编辑。')}
+        description={t(
+          '当前 JSON 无法解析，请切换到 JSON 模式修复后再使用可视化编辑。',
+        )}
       />
     );
   }

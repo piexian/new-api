@@ -202,9 +202,18 @@ const ErrorBanTab = () => {
 
   const saveRule = () => {
     if (!ruleDraft) return;
+    const cleanedDraft = {
+      ...ruleDraft,
+      keywords: (ruleDraft.keywords || [])
+        .map((item) => item.trim())
+        .filter(Boolean),
+      error_codes: (ruleDraft.error_codes || [])
+        .map((item) => item.trim())
+        .filter(Boolean),
+    };
     const rules = [...(config.rules || [])];
-    if (editingRuleIndex === null) rules.push(ruleDraft);
-    else rules[editingRuleIndex] = ruleDraft;
+    if (editingRuleIndex === null) rules.push(cleanedDraft);
+    else rules[editingRuleIndex] = cleanedDraft;
     setConfig({ ...config, rules });
     setRuleVisible(false);
   };
@@ -286,6 +295,7 @@ const ErrorBanTab = () => {
           <Form.Switch field='enabled' label={t('启用')} />
           <Form.Switch field='dry_run' label={t('仅记录（不实际封禁）')} />
           <Form.InputNumber
+            inputMode='numeric'
             field='window_seconds'
             label={t('窗口时间（秒）')}
             min={1}
@@ -428,6 +438,7 @@ const ErrorBanTab = () => {
               </ControlField>
               <ControlField label={t('触发阈值')}>
                 <InputNumber
+                  inputMode='numeric'
                   value={ruleDraft.threshold}
                   min={1}
                   max={100000}
@@ -477,10 +488,7 @@ const ErrorBanTab = () => {
                   onChange={(value) =>
                     setRuleDraft({
                       ...ruleDraft,
-                      keywords: value
-                        .split('\n')
-                        .map((item) => item.trim())
-                        .filter(Boolean),
+                      keywords: value === '' ? [] : value.split('\n'),
                     })
                   }
                   rows={3}
@@ -492,10 +500,7 @@ const ErrorBanTab = () => {
                   onChange={(value) =>
                     setRuleDraft({
                       ...ruleDraft,
-                      error_codes: value
-                        .split('\n')
-                        .map((item) => item.trim())
-                        .filter(Boolean),
+                      error_codes: value === '' ? [] : value.split('\n'),
                     })
                   }
                   rows={3}
@@ -570,6 +575,7 @@ const ErrorBanTab = () => {
                   <div className='grid grid-cols-1 md:grid-cols-2 gap-3'>
                     <ControlField label={t('累计违规次数')}>
                       <InputNumber
+                        inputMode='numeric'
                         value={tier.offense_count}
                         min={1}
                         max={100000}
@@ -596,6 +602,7 @@ const ErrorBanTab = () => {
                         }
                       >
                         <InputNumber
+                          inputMode='numeric'
                           value={tier.duration_minutes}
                           min={tier.action === 'temp_ip_ban' ? 1 : 0}
                           max={525600}

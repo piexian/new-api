@@ -345,6 +345,7 @@ const AddEditSubscriptionModal = ({
 
                     <Col span={12}>
                       <Form.InputNumber
+                        inputMode='decimal'
                         field='price_amount'
                         label={t('实付金额')}
                         required
@@ -357,6 +358,7 @@ const AddEditSubscriptionModal = ({
 
                     <Col span={12}>
                       <Form.InputNumber
+                        inputMode='decimal'
                         field='total_amount'
                         label={t('总额度')}
                         required
@@ -401,6 +403,7 @@ const AddEditSubscriptionModal = ({
 
                     <Col span={12}>
                       <Form.InputNumber
+                        inputMode='numeric'
                         field='sort_order'
                         label={t('排序')}
                         precision={0}
@@ -410,6 +413,7 @@ const AddEditSubscriptionModal = ({
 
                     <Col span={12}>
                       <Form.InputNumber
+                        inputMode='numeric'
                         field='max_purchase_per_user'
                         label={t('购买上限')}
                         min={0}
@@ -543,6 +547,7 @@ const AddEditSubscriptionModal = ({
 
                     <Col span={8}>
                       <Form.InputNumber
+                        inputMode='decimal'
                         field='daily_quota_limit'
                         label={t('日限额')}
                         min={0}
@@ -555,6 +560,7 @@ const AddEditSubscriptionModal = ({
                     </Col>
                     <Col span={8}>
                       <Form.InputNumber
+                        inputMode='decimal'
                         field='weekly_quota_limit'
                         label={t('周限额')}
                         min={0}
@@ -567,6 +573,7 @@ const AddEditSubscriptionModal = ({
                     </Col>
                     <Col span={8}>
                       <Form.InputNumber
+                        inputMode='decimal'
                         field='monthly_quota_limit'
                         label={t('月限额')}
                         min={0}
@@ -619,6 +626,7 @@ const AddEditSubscriptionModal = ({
                     <Col span={12}>
                       {values.duration_unit === 'custom' ? (
                         <Form.InputNumber
+                          inputMode='numeric'
                           field='custom_seconds'
                           label={t('自定义秒数')}
                           required
@@ -629,6 +637,7 @@ const AddEditSubscriptionModal = ({
                         />
                       ) : (
                         <Form.InputNumber
+                          inputMode='numeric'
                           field='duration_value'
                           label={t('有效期数值')}
                           required
@@ -678,6 +687,7 @@ const AddEditSubscriptionModal = ({
                     <Col span={12}>
                       {values.quota_reset_period === 'custom' ? (
                         <Form.InputNumber
+                          inputMode='numeric'
                           field='quota_reset_custom_seconds'
                           label={t('自定义秒数')}
                           required
@@ -688,6 +698,7 @@ const AddEditSubscriptionModal = ({
                         />
                       ) : (
                         <Form.InputNumber
+                          inputMode='numeric'
                           field='quota_reset_custom_seconds'
                           label={t('自定义秒数')}
                           min={0}

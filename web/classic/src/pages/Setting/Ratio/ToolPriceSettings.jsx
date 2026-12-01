@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Banner,
   Button,
@@ -91,11 +91,14 @@ export default function ToolPriceSettings({ options }) {
     setJsonText(JSON.stringify(prices, null, 2));
   }, [options]);
 
-  const syncToJson = (nextRows) => {
-    setRows(nextRows);
-    setJsonText(JSON.stringify(rowsToObject(nextRows), null, 2));
-    setJsonError('');
-  };
+  const syncToJson = useCallback((updater) => {
+    setRows((prev) => {
+      const nextRows = typeof updater === 'function' ? updater(prev) : updater;
+      setJsonText(JSON.stringify(rowsToObject(nextRows), null, 2));
+      setJsonError('');
+      return nextRows;
+    });
+  }, []);
 
   const syncToVisual = (text) => {
     setJsonText(text);
@@ -116,21 +119,29 @@ export default function ToolPriceSettings({ options }) {
     }
   };
 
-  const updateRow = (id, field, value) => {
-    syncToJson(rows.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
-  };
+  const updateRow = useCallback(
+    (id, field, value) => {
+      syncToJson((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)),
+      );
+    },
+    [syncToJson],
+  );
 
-  const addRow = () => {
-    syncToJson([...rows, { id: Date.now(), key: '', price: 0 }]);
-  };
+  const addRow = useCallback(() => {
+    syncToJson((prev) => [...prev, { id: Date.now(), key: '', price: 0 }]);
+  }, [syncToJson]);
 
-  const removeRow = (id) => {
-    syncToJson(rows.filter((r) => r.id !== id));
-  };
+  const removeRow = useCallback(
+    (id) => {
+      syncToJson((prev) => prev.filter((r) => r.id !== id));
+    },
+    [syncToJson],
+  );
 
-  const resetToDefault = () => {
+  const resetToDefault = useCallback(() => {
     syncToJson(objectToRows(DEFAULT_PRICES));
-  };
+  }, [syncToJson]);
 
   const currentPrices = useMemo(() => rowsToObject(rows), [rows]);
 
@@ -153,47 +164,62 @@ export default function ToolPriceSettings({ options }) {
     }
   };
 
-  const columns = [
-    {
-      title: t('工具标识'),
-      dataIndex: 'key',
-      render: (text, record) => (
-        <Input
-          value={text}
-          placeholder='web_search:gpt-4o*'
-          onChange={(val) => updateRow(record.id, 'key', val)}
-          style={{ width: '100%' }}
-        />
-      ),
-    },
-    {
-      title: t('价格') + ' ($/1K' + t('次') + ')',
-      dataIndex: 'price',
-      width: 160,
-      render: (val, record) => (
-        <InputNumber
-          value={val}
-          min={0}
-          step={0.5}
-          onChange={(v) => updateRow(record.id, 'price', v ?? 0)}
-          style={{ width: '100%' }}
-        />
-      ),
-    },
-    {
-      title: t('操作'),
-      width: 60,
-      render: (_, record) => (
-        <Button
-          icon={<IconDelete />}
-          type='danger'
-          theme='borderless'
-          size='small'
-          onClick={() => removeRow(record.id)}
-        />
-      ),
-    },
-  ];
+  const columns = useMemo(
+    () => [
+      {
+        title: t('工具标识'),
+        dataIndex: 'key',
+        render: (text, record) => (
+          <Input
+            value={text}
+            placeholder='web_search:gpt-4o*'
+            onChange={(val) => updateRow(record.id, 'key', val)}
+            style={{ width: '100%' }}
+          />
+        ),
+      },
+      {
+        title: t('价格') + ' ($/1K' + t('次') + ')',
+        dataIndex: 'price',
+        width: 160,
+        render: (val, record) => (
+          <InputNumber
+            value={val}
+            min={0}
+            step={0.5}
+            inputMode='decimal'
+            onChange={(v) =>
+              updateRow(
+                record.id,
+                'price',
+                v === '' || v === null || v === undefined ? undefined : v,
+              )
+            }
+            onBlur={() => {
+              if (val === '' || val === null || val === undefined) {
+                updateRow(record.id, 'price', 0);
+              }
+            }}
+            style={{ width: '100%' }}
+          />
+        ),
+      },
+      {
+        title: t('操作'),
+        width: 60,
+        render: (_, record) => (
+          <Button
+            icon={<IconDelete />}
+            type='danger'
+            theme='borderless'
+            size='small'
+            onClick={() => removeRow(record.id)}
+          />
+        ),
+      },
+    ],
+    [t, updateRow, removeRow],
+  );
 
   return (
     <div style={{ maxWidth: 700 }}>

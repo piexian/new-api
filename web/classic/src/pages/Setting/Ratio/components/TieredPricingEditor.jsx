@@ -313,6 +313,7 @@ function ConditionRow({ cond, onChange, onRemove, t }) {
         ))}
       </Select>
       <InputNumber
+        inputMode='decimal'
         size='small'
         min={0}
         value={cond.value ?? ''}
@@ -1137,7 +1138,20 @@ function CacheTokenEstimatorInputs({
           <InputNumber
             value={extraTokenValues[cf.stateKey]}
             min={0}
-            onChange={(val) => extraTokenSetters[cf.stateKey](val ?? 0)}
+            inputMode='numeric'
+            onChange={(val) =>
+              extraTokenSetters[cf.stateKey](
+                val === '' || val === null || val === undefined
+                  ? undefined
+                  : val,
+              )
+            }
+            onBlur={() => {
+              const current = extraTokenValues[cf.stateKey];
+              if (current === '' || current === null || current === undefined) {
+                extraTokenSetters[cf.stateKey](0);
+              }
+            }}
             style={{ width: '100%' }}
           />
         </div>
@@ -2003,7 +2017,23 @@ export default function TieredPricingEditor({
             <InputNumber
               value={promptTokens}
               min={0}
-              onChange={(val) => setPromptTokens(val ?? 0)}
+              inputMode='numeric'
+              onChange={(val) =>
+                setPromptTokens(
+                  val === '' || val === null || val === undefined
+                    ? undefined
+                    : val,
+                )
+              }
+              onBlur={() => {
+                if (
+                  promptTokens === '' ||
+                  promptTokens === null ||
+                  promptTokens === undefined
+                ) {
+                  setPromptTokens(0);
+                }
+              }}
               style={{ width: '100%' }}
             />
           </div>
@@ -2014,7 +2044,23 @@ export default function TieredPricingEditor({
             <InputNumber
               value={completionTokens}
               min={0}
-              onChange={(val) => setCompletionTokens(val ?? 0)}
+              inputMode='numeric'
+              onChange={(val) =>
+                setCompletionTokens(
+                  val === '' || val === null || val === undefined
+                    ? undefined
+                    : val,
+                )
+              }
+              onBlur={() => {
+                if (
+                  completionTokens === '' ||
+                  completionTokens === null ||
+                  completionTokens === undefined
+                ) {
+                  setCompletionTokens(0);
+                }
+              }}
               style={{ width: '100%' }}
             />
           </div>

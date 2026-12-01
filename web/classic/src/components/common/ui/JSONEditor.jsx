@@ -405,6 +405,7 @@ const JSONEditor = ({
       return (
         <InputNumber
           value={value}
+          inputMode='decimal'
           onChange={(newValue) => updateValue(pairId, newValue)}
           style={{ width: '100%' }}
           placeholder={t('输入数字')}

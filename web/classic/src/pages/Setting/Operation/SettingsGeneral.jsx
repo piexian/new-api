@@ -390,6 +390,7 @@ export default function GeneralSettings(props) {
             <Row gutter={16}>
               <Col xs={24} sm={12} md={8} lg={8} xl={8}>
                 <Form.InputNumber
+                  inputMode='numeric'
                   label={t('用户最大令牌数量')}
                   field={'token_setting.max_user_tokens'}
                   step={1}

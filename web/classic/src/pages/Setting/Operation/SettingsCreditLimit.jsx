@@ -223,12 +223,13 @@ export default function SettingsCreditLimit(props) {
                   prefix={quotaInputPrefix}
                   suffix={quotaInputSuffix}
                   precision={tokensOnly ? 0 : 6}
+                  inputMode={tokensOnly ? 'numeric' : 'decimal'}
                   placeholder={t('输入金额')}
                   extraText={getQuotaExtraText(inputs.QuotaForNewUser)}
                   onChange={(value) =>
                     setInputs({
                       ...inputs,
-                      QuotaForNewUser: String(value),
+                      QuotaForNewUser: String(value ?? ''),
                     })
                   }
                 />
@@ -242,6 +243,7 @@ export default function SettingsCreditLimit(props) {
                   prefix={quotaInputPrefix}
                   suffix={quotaInputSuffix}
                   precision={tokensOnly ? 0 : 6}
+                  inputMode={tokensOnly ? 'numeric' : 'decimal'}
                   extraText={getQuotaExtraText(
                     inputs.PreConsumedQuota,
                     t('请求结束后多退少补'),
@@ -250,7 +252,7 @@ export default function SettingsCreditLimit(props) {
                   onChange={(value) =>
                     setInputs({
                       ...inputs,
-                      PreConsumedQuota: String(value),
+                      PreConsumedQuota: String(value ?? ''),
                     })
                   }
                 />
@@ -264,6 +266,7 @@ export default function SettingsCreditLimit(props) {
                   prefix={quotaInputPrefix}
                   suffix={quotaInputSuffix}
                   precision={tokensOnly ? 0 : 6}
+                  inputMode={tokensOnly ? 'numeric' : 'decimal'}
                   extraText={getQuotaExtraText(
                     inputs.QuotaForInviter,
                     !complianceConfirmed ? t('非零值需先确认合规声明') : '',
@@ -272,7 +275,7 @@ export default function SettingsCreditLimit(props) {
                   onChange={(value) =>
                     setInputs({
                       ...inputs,
-                      QuotaForInviter: String(value),
+                      QuotaForInviter: String(value ?? ''),
                     })
                   }
                 />
@@ -288,6 +291,7 @@ export default function SettingsCreditLimit(props) {
                   prefix={quotaInputPrefix}
                   suffix={quotaInputSuffix}
                   precision={tokensOnly ? 0 : 6}
+                  inputMode={tokensOnly ? 'numeric' : 'decimal'}
                   extraText={getQuotaExtraText(
                     inputs.QuotaForInvitee,
                     !complianceConfirmed ? t('非零值需先确认合规声明') : '',
@@ -296,7 +300,7 @@ export default function SettingsCreditLimit(props) {
                   onChange={(value) =>
                     setInputs({
                       ...inputs,
-                      QuotaForInvitee: String(value),
+                      QuotaForInvitee: String(value ?? ''),
                     })
                   }
                 />
