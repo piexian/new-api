@@ -551,6 +551,11 @@ html.dark .sbg-variant-green {
 }
 
 /* 表格样式 */
+/* 避免设置 scroll={{ x: 'max-content' }} 且无固定列时，宽屏下表格被内联 width: max-content 收缩留白 */
+.semi-table {
+  min-width: 100%;
+}
+
 .tableShow {
   display: revert;
 }

@@ -264,13 +264,13 @@ const MultiAccountTab = () => {
         render: (_, record) => (
           <Space
             vertical
-            align='end'
+            align='start'
             spacing={4}
             className='min-w-0 max-w-full'
             style={{ width: '100%' }}
           >
             {(record.accounts || []).map((account) => (
-              <div key={account.id} className='min-w-0 max-w-full text-right'>
+              <div key={account.id} className='min-w-0 max-w-full'>
                 <Text strong style={{ wordBreak: 'break-all' }}>
                   #{account.id} {account.username}
                 </Text>
@@ -287,7 +287,7 @@ const MultiAccountTab = () => {
         title: t('Evidence'),
         width: 240,
         render: (_, record) => (
-          <Space wrap className='max-w-full justify-end'>
+          <Space wrap className='max-w-full'>
             {(record.evidence || []).map((evidence, index) => (
               <Tag key={`${evidence.type}-${evidence.last_seen_at}-${index}`}>
                 {evidenceLabel(evidence)} x{evidence.hit_count}
