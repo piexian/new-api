@@ -28,12 +28,7 @@ import {
   Tag,
   Typography,
 } from '@douyinfe/semi-ui';
-import {
-  RefreshCw,
-  ServerCog,
-  ListChecks,
-  Trash2,
-} from 'lucide-react';
+import { RefreshCw, ServerCog, ListChecks, Trash2 } from 'lucide-react';
 import { API, showError, showSuccess, isRoot } from '../../helpers';
 import { useTranslation } from 'react-i18next';
 
@@ -45,7 +40,10 @@ function formatBytes(bytes) {
   if (bytes === 0) return '0 B';
   if (bytes < 0) return '-' + formatBytes(-bytes);
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const i = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(1024)),
+    units.length - 1,
+  );
   const val = bytes / Math.pow(1024, i);
   return `${val.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
@@ -96,7 +94,11 @@ function SystemInstancesPanel() {
 
   useEffect(() => {
     fetchInstances();
-    const timer = setInterval(fetchInstances, 30000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchInstances();
+      }
+    }, 30000);
     return () => clearInterval(timer);
   }, [fetchInstances]);
 
@@ -197,8 +199,7 @@ function SystemInstancesPanel() {
     {
       title: t('版本'),
       key: 'version',
-      render: (_, record) =>
-        record.info?.runtime?.version || '-',
+      render: (_, record) => record.info?.runtime?.version || '-',
     },
     {
       title: t('运行环境'),
@@ -320,15 +321,23 @@ function SystemTasksPanel() {
     }
   }, [t]);
 
+  const hasActiveTasks = tasks.some(
+    (task) => task.status === 'pending' || task.status === 'running',
+  );
+
   useEffect(() => {
     fetchTasks();
-    const hasActive = tasks.some(
-      (task) => task.status === 'pending' || task.status === 'running',
-    );
-    const interval = hasActive ? 8000 : 30000;
-    const timer = setInterval(fetchTasks, interval);
+  }, [fetchTasks]);
+
+  useEffect(() => {
+    const interval = hasActiveTasks ? 8000 : 30000;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchTasks();
+      }
+    }, interval);
     return () => clearInterval(timer);
-  }, [fetchTasks, tasks]);
+  }, [fetchTasks, hasActiveTasks]);
 
   const typeLabels = {
     log_cleanup: t('日志清理'),
@@ -459,12 +468,7 @@ export default function SystemInfo() {
   const { t } = useTranslation();
 
   if (!isRoot()) {
-    return (
-      <Banner
-        type='danger'
-        description={t('仅超级管理员可访问此页面')}
-      />
-    );
+    return <Banner type='danger' description={t('仅超级管理员可访问此页面')} />;
   }
 
   return (
