@@ -55,7 +55,8 @@ export async function beginPasskeyLogin(
 ): Promise<ApiResponse<PasskeyOptionsPayload>> {
   const res = await api.post<ApiResponse<PasskeyOptionsPayload>>(
     '/api/user/passkey/login/begin',
-    rpId ? { rp_id: rpId } : undefined
+    rpId ? { rp_id: rpId } : undefined,
+    { skipBusinessError: true, skipErrorHandler: true }
   )
   return res.data
 }
@@ -65,7 +66,8 @@ export async function finishPasskeyLogin(
 ): Promise<ApiResponse> {
   const res = await api.post<ApiResponse>(
     '/api/user/passkey/login/finish',
-    payload
+    payload,
+    { skipBusinessError: true, skipErrorHandler: true }
   )
   return res.data
 }

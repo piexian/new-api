@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from '@tanstack/react-router'
-import { Loader2, LogIn, KeyRound } from 'lucide-react'
+import { AlertCircle, KeyRound, Loader2, LogIn } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -28,6 +28,7 @@ import type { z } from 'zod'
 import { Dialog } from '@/components/dialog'
 import { PasswordInput } from '@/components/password-input'
 import { Turnstile } from '@/components/turnstile'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -55,6 +56,12 @@ import { PasskeyDomainSelector } from '@/features/auth/passkey/components/passke
 import type { AuthFormProps } from '@/features/auth/types'
 import { useStatus } from '@/hooks/use-status'
 import {
+  clearAuthFailure,
+  extractBlockingAuthFailure,
+  extractErrorMessage,
+  openAuthFailurePage,
+} from '@/lib/auth-failure'
+import {
   buildAssertionResult,
   prepareCredentialRequestOptions,
   isPasskeySupported as detectPasskeySupport,
@@ -75,6 +82,8 @@ export function UserAuthForm({
   const [selectedPasskeyRPID, setSelectedPasskeyRPID] = useState('')
   const [isWeChatDialogOpen, setIsWeChatDialogOpen] = useState(false)
   const [isWeChatSubmitting, setIsWeChatSubmitting] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [wechatError, setWechatError] = useState('')
   const legalConsentErrorMessage = t('Please agree to the legal terms first')
   const loginFailedMessage = t('Login failed')
 
@@ -172,8 +181,9 @@ export function UserAuthForm({
   }, [status])
 
   async function onSubmit(data: z.infer<typeof loginFormSchema>) {
+    setFormError('')
     if (requiresLegalConsent && !agreedToLegal) {
-      toast.error(legalConsentErrorMessage)
+      setFormError(legalConsentErrorMessage)
       return
     }
 
@@ -189,6 +199,7 @@ export function UserAuthForm({
       })
 
       if (res.success) {
+        clearAuthFailure()
         if (res.data?.require_2fa) {
           redirectTo2FA()
           return
@@ -196,20 +207,37 @@ export function UserAuthForm({
 
         await handleLoginSuccess(res.data as { id?: number } | null, redirectTo)
         toast.success(t('Welcome back!'))
+        return
       }
-    } catch {
-      // Errors are handled by global interceptor
+
+      const blocking = extractBlockingAuthFailure(res, { method: 'password' })
+      if (blocking) {
+        openAuthFailurePage(blocking)
+        return
+      }
+      setFormError(extractErrorMessage(res, loginFailedMessage))
+    } catch (error: unknown) {
+      const blocking = extractBlockingAuthFailure(error, {
+        method: 'password',
+      })
+      if (blocking) {
+        openAuthFailurePage(blocking)
+        return
+      }
+      setFormError(extractErrorMessage(error, loginFailedMessage))
     } finally {
       setIsLoading(false)
     }
   }
 
   const handleOpenWeChatDialog = () => {
+    setFormError('')
     if (requiresLegalConsent && !agreedToLegal) {
-      toast.error(legalConsentErrorMessage)
+      setFormError(legalConsentErrorMessage)
       return
     }
 
+    setWechatError('')
     setIsWeChatDialogOpen(true)
   }
 
@@ -217,13 +245,15 @@ export function UserAuthForm({
     setIsWeChatDialogOpen(open)
     if (!open) {
       setWeChatCode('')
+      setWechatError('')
       setIsWeChatSubmitting(false)
     }
   }
 
   async function handleWeChatLogin() {
+    setWechatError('')
     if (!wechatCode.trim()) {
-      toast.error(t('Please enter the verification code'))
+      setWechatError(t('Please enter the verification code'))
       return
     }
 
@@ -231,32 +261,46 @@ export function UserAuthForm({
     try {
       const res = await wechatLoginByCode(wechatCode)
       if (res?.success) {
+        clearAuthFailure()
         await handleLoginSuccess(res.data as { id?: number } | null, redirectTo)
         toast.success(t('Signed in via WeChat'))
         handleWeChatDialogChange(false)
-      } else {
-        toast.error(res?.message || loginFailedMessage)
+        return
       }
-    } catch {
-      toast.error(loginFailedMessage)
+      const blocking = extractBlockingAuthFailure(res, { method: 'wechat' })
+      if (blocking) {
+        handleWeChatDialogChange(false)
+        openAuthFailurePage(blocking)
+        return
+      }
+      setWechatError(extractErrorMessage(res, loginFailedMessage))
+    } catch (error: unknown) {
+      const blocking = extractBlockingAuthFailure(error, { method: 'wechat' })
+      if (blocking) {
+        handleWeChatDialogChange(false)
+        openAuthFailurePage(blocking)
+        return
+      }
+      setWechatError(extractErrorMessage(error, loginFailedMessage))
     } finally {
       setIsWeChatSubmitting(false)
     }
   }
 
   async function handlePasskeyLogin() {
+    setFormError('')
     if (requiresLegalConsent && !agreedToLegal) {
-      toast.error(legalConsentErrorMessage)
+      setFormError(legalConsentErrorMessage)
       return
     }
 
     if (!passkeySupported) {
-      toast.error(t('Passkey is not supported on this device'))
+      setFormError(t('Passkey is not supported on this device'))
       return
     }
 
     if (!navigator?.credentials) {
-      toast.error(t('Passkey is not available in this browser'))
+      setFormError(t('Passkey is not available in this browser'))
       return
     }
 
@@ -264,7 +308,17 @@ export function UserAuthForm({
     try {
       const begin = await beginPasskeyLogin(selectedPasskeyRPID || undefined)
       if (!begin.success) {
-        throw new Error(begin.message || t('Failed to start Passkey login'))
+        const blocking = extractBlockingAuthFailure(begin, {
+          method: 'passkey',
+        })
+        if (blocking) {
+          openAuthFailurePage(blocking)
+          return
+        }
+        setFormError(
+          extractErrorMessage(begin, t('Failed to start Passkey login'))
+        )
+        return
       }
 
       const publicKey = prepareCredentialRequestOptions(
@@ -282,19 +336,32 @@ export function UserAuthForm({
 
       const assertion = buildAssertionResult(credential)
       if (!assertion) {
-        throw new Error(t('Invalid Passkey response'))
+        setFormError(t('Invalid Passkey response'))
+        return
       }
 
       const finish = await finishPasskeyLogin(assertion)
       if (!finish.success) {
-        throw new Error(finish.message || t('Failed to complete Passkey login'))
+        const blocking = extractBlockingAuthFailure(finish, {
+          method: 'passkey',
+        })
+        if (blocking) {
+          openAuthFailurePage(blocking)
+          return
+        }
+        setFormError(
+          extractErrorMessage(finish, t('Failed to complete Passkey login'))
+        )
+        return
       }
 
       rememberSuccessfulPasskeyRPID(begin.data?.rp_id ?? selectedPasskeyRPID)
       if (!finish.data) {
-        throw new Error(t('Missing user data from Passkey login response'))
+        setFormError(t('Missing user data from Passkey login response'))
+        return
       }
 
+      clearAuthFailure()
       await handleLoginSuccess(
         finish.data as { id?: number } | null,
         redirectTo
@@ -303,10 +370,15 @@ export function UserAuthForm({
     } catch (error: unknown) {
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
         toast.info(t('Passkey login was cancelled or timed out'))
-      } else if (error instanceof Error) {
-        toast.error(error.message)
       } else {
-        toast.error(t('Passkey login failed'))
+        const blocking = extractBlockingAuthFailure(error, {
+          method: 'passkey',
+        })
+        if (blocking) {
+          openAuthFailurePage(blocking)
+        } else {
+          setFormError(extractErrorMessage(error, t('Passkey login failed')))
+        }
       }
     } finally {
       setIsPasskeyLoading(false)
@@ -361,6 +433,14 @@ export function UserAuthForm({
         className={cn('grid gap-4', className)}
         {...props}
       >
+        {formError && (
+          <Alert variant='destructive'>
+            <AlertCircle />
+            <AlertTitle>{t('Sign-in failed')}</AlertTitle>
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        )}
+
         {hasAlternativeLogin && alternativeLoginMethods}
 
         {passwordLoginEnabled && (
@@ -376,6 +456,10 @@ export function UserAuthForm({
                     <Input
                       placeholder={t('Enter your username or email')}
                       {...field}
+                      onChange={(event) => {
+                        field.onChange(event)
+                        if (formError) setFormError('')
+                      }}
                     />
                   </FormControl>
                   <FormMessage />
@@ -394,6 +478,10 @@ export function UserAuthForm({
                     <PasswordInput
                       placeholder={t('Enter password')}
                       {...field}
+                      onChange={(event) => {
+                        field.onChange(event)
+                        if (formError) setFormError('')
+                      }}
                     />
                   </FormControl>
                   <FormMessage />
@@ -432,7 +520,10 @@ export function UserAuthForm({
         <LegalConsent
           status={status}
           checked={agreedToLegal}
-          onCheckedChange={setAgreedToLegal}
+          onCheckedChange={(checked) => {
+            setAgreedToLegal(checked)
+            if (checked && formError) setFormError('')
+          }}
           className='mt-1'
         />
 
@@ -492,13 +583,22 @@ export function UserAuthForm({
               {t('QR code is not configured. Please contact support.')}
             </p>
           )}
+          {wechatError && (
+            <Alert variant='destructive'>
+              <AlertCircle />
+              <AlertDescription>{wechatError}</AlertDescription>
+            </Alert>
+          )}
           <div className='grid gap-2'>
             <Label htmlFor='wechat-code'>{t('Verification code')}</Label>
             <Input
               id='wechat-code'
               placeholder={t('Enter the verification code')}
               value={wechatCode}
-              onChange={(event) => setWeChatCode(event.target.value)}
+              onChange={(event) => {
+                setWeChatCode(event.target.value)
+                if (wechatError) setWechatError('')
+              }}
               autoComplete='one-time-code'
             />
           </div>

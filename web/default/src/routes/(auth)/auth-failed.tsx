@@ -16,28 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-export type AccountDisabledDialogPayload = {
-  title?: string
-  message?: string
-  reason?: string
-  userId?: number | string
-  username?: string
-  disabledUntil?: number
-}
+import { createFileRoute } from '@tanstack/react-router'
 
-export const ACCOUNT_DISABLED_DIALOG_EVENT = 'newapi:account-disabled-dialog'
+import { AuthFailed } from '@/features/auth/auth-failed'
 
-export function showAccountDisabledDialog(
-  payload: AccountDisabledDialogPayload
-) {
-  if (typeof window === 'undefined') return
-
-  window.dispatchEvent(
-    new CustomEvent<AccountDisabledDialogPayload>(
-      ACCOUNT_DISABLED_DIALOG_EVENT,
-      {
-        detail: payload,
-      }
-    )
-  )
-}
+export const Route = createFileRoute('/(auth)/auth-failed')({
+  component: AuthFailed,
+})

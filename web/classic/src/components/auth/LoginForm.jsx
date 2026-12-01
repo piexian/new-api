@@ -23,8 +23,11 @@ import { UserContext } from '../../context/User';
 import { StatusContext } from '../../context/Status';
 import {
   API,
+  clearAuthFailure,
+  extractAuthErrorMessage,
+  extractBlockingAuthFailure,
   getLogo,
-  showError,
+  openAuthFailurePage,
   showInfo,
   showSuccess,
   updateAPI,
@@ -49,12 +52,14 @@ import {
 } from '../../helpers';
 import Turnstile from 'react-turnstile';
 import {
+  Banner,
   Button,
   Card,
   Checkbox,
   Divider,
   Form,
   Icon,
+  Input,
   Modal,
   Select,
 } from '@douyinfe/semi-ui';
@@ -127,6 +132,8 @@ const LoginForm = () => {
   const githubTimeoutRef = useRef(null);
   const githubButtonText = t(githubButtonTextKeyByState[githubButtonState]);
   const [customOAuthLoading, setCustomOAuthLoading] = useState({});
+  const [formError, setFormError] = useState('');
+  const [wechatError, setWechatError] = useState('');
 
   const markFeatureUpdatePromptPending = () => {
     sessionStorage.setItem(LOGIN_FEATURE_UPDATE_PROMPT_KEY, '1');
@@ -209,41 +216,68 @@ const LoginForm = () => {
 
   useEffect(() => {
     if (searchParams.get('expired')) {
-      showError(t('未登录或登录已过期，请重新登录'));
+      setFormError(t('未登录或登录已过期，请重新登录'));
     }
   }, []);
 
   const onWeChatLoginClicked = () => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
+    setWechatError('');
     setWechatLoading(true);
     setShowWeChatLoginModal(true);
     setWechatLoading(false);
   };
 
   const onSubmitWeChatVerificationCode = async () => {
+    setWechatError('');
+    const code = (inputs.wechat_verification_code || '').trim();
+    if (!code) {
+      setWechatError(t('请输入验证码'));
+      return;
+    }
     setWechatCodeSubmitLoading(true);
     try {
       const res = await API.get(
-        `/api/oauth/wechat?code=${inputs.wechat_verification_code}`,
+        `/api/oauth/wechat?code=${encodeURIComponent(code)}`,
+        { skipErrorHandler: true },
       );
       const { success, data } = res.data;
       if (success) {
+        clearAuthFailure();
         markFeatureUpdatePromptPending();
         userDispatch({ type: 'login', payload: data });
         localStorage.setItem('user', JSON.stringify(data));
         setUserData(data);
         updateAPI();
         navigate('/');
-        showSuccess('登录成功！');
+        showSuccess(t('登录成功！'));
         setShowWeChatLoginModal(false);
+        setWechatError('');
       } else {
-        showError(res.data);
+        const blocking = extractBlockingAuthFailure(res.data, {
+          method: 'wechat',
+        });
+        if (blocking) {
+          setShowWeChatLoginModal(false);
+          openAuthFailurePage(blocking);
+          return;
+        }
+        setWechatError(
+          extractAuthErrorMessage(res.data, t('登录失败，请重试')),
+        );
       }
     } catch (error) {
-      showError('登录失败，请重试');
+      const blocking = extractBlockingAuthFailure(error, { method: 'wechat' });
+      if (blocking) {
+        setShowWeChatLoginModal(false);
+        openAuthFailurePage(blocking);
+        return;
+      }
+      setWechatError(extractAuthErrorMessage(error, t('登录失败，请重试')));
     } finally {
       setWechatCodeSubmitLoading(false);
     }
@@ -251,15 +285,21 @@ const LoginForm = () => {
 
   function handleChange(name, value) {
     setInputs((inputs) => ({ ...inputs, [name]: value }));
+    if (name === 'wechat_verification_code') {
+      if (wechatError) setWechatError('');
+    } else if (formError) {
+      setFormError('');
+    }
   }
 
   async function handleSubmit(e) {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     if (turnstileEnabled && turnstileToken === '') {
-      showInfo('请稍后几秒重试，Turnstile 正在检查用户环境！');
+      setFormError(t('请稍后几秒重试，Turnstile 正在检查用户环境！'));
       return;
     }
     setSubmitted(true);
@@ -276,7 +316,7 @@ const LoginForm = () => {
             };
           } catch (err) {
             clearPasswordEncryptionCache();
-            showError('登录失败，请重试');
+            setFormError(t('登录失败，请重试'));
             return;
           }
         }
@@ -286,12 +326,14 @@ const LoginForm = () => {
             username,
             ...passwordFields,
           },
+          { skipErrorHandler: true },
         );
         const { success, data } = res.data;
         if (!success && status?.password_login_encryption_enabled) {
           clearPasswordEncryptionCache();
         }
         if (success) {
+          clearAuthFailure();
           // 检查是否需要2FA验证
           if (data && data.require_2fa) {
             setShowTwoFA(true);
@@ -303,7 +345,7 @@ const LoginForm = () => {
           userDispatch({ type: 'login', payload: data });
           setUserData(data);
           updateAPI();
-          showSuccess('登录成功！');
+          showSuccess(t('登录成功！'));
           if (username === 'root' && password === '123456') {
             Modal.error({
               title: '您正在使用默认密码！',
@@ -313,13 +355,29 @@ const LoginForm = () => {
           }
           navigate('/console');
         } else {
-          showError(res.data);
+          const blocking = extractBlockingAuthFailure(res.data, {
+            method: 'password',
+          });
+          if (blocking) {
+            openAuthFailurePage(blocking);
+            return;
+          }
+          setFormError(
+            extractAuthErrorMessage(res.data, t('登录失败，请重试')),
+          );
         }
       } else {
-        showError('请输入用户名和密码！');
+        setFormError(t('请输入用户名和密码！'));
       }
     } catch (error) {
-      showError('登录失败，请重试');
+      const blocking = extractBlockingAuthFailure(error, {
+        method: 'password',
+      });
+      if (blocking) {
+        openAuthFailurePage(blocking);
+        return;
+      }
+      setFormError(extractAuthErrorMessage(error, t('登录失败，请重试')));
     } finally {
       setLoginLoading(false);
     }
@@ -327,8 +385,9 @@ const LoginForm = () => {
 
   // 添加Telegram登录处理函数
   const onTelegramLoginClicked = async (response) => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     const fields = [
@@ -348,28 +407,47 @@ const LoginForm = () => {
       }
     });
     try {
-      const res = await API.get(`/api/oauth/telegram/login`, { params });
+      const res = await API.get(`/api/oauth/telegram/login`, {
+        params,
+        skipErrorHandler: true,
+      });
       const { success, data } = res.data;
       if (success) {
+        clearAuthFailure();
         markFeatureUpdatePromptPending();
         userDispatch({ type: 'login', payload: data });
         localStorage.setItem('user', JSON.stringify(data));
-        showSuccess('登录成功！');
+        showSuccess(t('登录成功！'));
         setUserData(data);
         updateAPI();
         navigate('/');
       } else {
-        showError(res.data);
+        const blocking = extractBlockingAuthFailure(res.data, {
+          method: 'telegram',
+        });
+        if (blocking) {
+          openAuthFailurePage(blocking);
+          return;
+        }
+        setFormError(extractAuthErrorMessage(res.data, t('登录失败，请重试')));
       }
     } catch (error) {
-      showError('登录失败，请重试');
+      const blocking = extractBlockingAuthFailure(error, {
+        method: 'telegram',
+      });
+      if (blocking) {
+        openAuthFailurePage(blocking);
+        return;
+      }
+      setFormError(extractAuthErrorMessage(error, t('登录失败，请重试')));
     }
   };
 
   // 包装的GitHub登录点击处理
   const handleGitHubClick = () => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     if (githubButtonDisabled) {
@@ -396,8 +474,9 @@ const LoginForm = () => {
 
   // 包装的Discord登录点击处理
   const handleDiscordClick = () => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     setDiscordLoading(true);
@@ -411,8 +490,9 @@ const LoginForm = () => {
 
   // 包装的Steam登录点击处理
   const handleSteamClick = () => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     setSteamLoading(true);
@@ -426,8 +506,9 @@ const LoginForm = () => {
 
   // 包装的OIDC登录点击处理
   const handleOIDCClick = () => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     setOidcLoading(true);
@@ -446,8 +527,9 @@ const LoginForm = () => {
 
   // 包装的LinuxDO登录点击处理
   const handleLinuxDOClick = () => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     setLinuxdoLoading(true);
@@ -461,8 +543,9 @@ const LoginForm = () => {
 
   // 包装的NodeLoc登录点击处理
   const handleNodeLocClick = async () => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     setNodelocLoading(true);
@@ -475,8 +558,9 @@ const LoginForm = () => {
   };
 
   const handleQQClick = () => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     setQqLoading(true);
@@ -489,8 +573,9 @@ const LoginForm = () => {
 
   // 包装的自定义OAuth登录点击处理
   const handleCustomOAuthClick = (provider) => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     setCustomOAuthLoading((prev) => ({ ...prev, [provider.slug]: true }));
@@ -506,22 +591,24 @@ const LoginForm = () => {
 
   // 包装的邮箱登录选项点击处理
   const handleEmailLoginClick = () => {
+    setFormError('');
     setEmailLoginLoading(true);
     setShowEmailLogin(true);
     setEmailLoginLoading(false);
   };
 
   const handlePasskeyLogin = async () => {
+    setFormError('');
     if ((hasUserAgreement || hasPrivacyPolicy) && !agreedToTerms) {
-      showInfo(t('请先阅读并同意用户协议和隐私政策'));
+      setFormError(t('请先阅读并同意用户协议和隐私政策'));
       return;
     }
     if (!passkeySupported) {
-      showInfo('当前环境无法使用 Passkey 登录');
+      setFormError(t('当前环境无法使用 Passkey 登录'));
       return;
     }
     if (!window.PublicKeyCredential) {
-      showInfo('当前浏览器不支持 Passkey');
+      setFormError(t('当前浏览器不支持 Passkey'));
       return;
     }
 
@@ -530,10 +617,20 @@ const LoginForm = () => {
       const beginRes = await API.post(
         '/api/user/passkey/login/begin',
         selectedPasskeyRPID ? { rp_id: selectedPasskeyRPID } : undefined,
+        { skipErrorHandler: true },
       );
-      const { success, message, data } = beginRes.data;
+      const { success, data } = beginRes.data;
       if (!success) {
-        showError(message || '无法发起 Passkey 登录');
+        const blocking = extractBlockingAuthFailure(beginRes.data, {
+          method: 'passkey',
+        });
+        if (blocking) {
+          openAuthFailurePage(blocking);
+          return;
+        }
+        setFormError(
+          extractAuthErrorMessage(beginRes.data, t('无法发起 Passkey 登录')),
+        );
         return;
       }
 
@@ -545,31 +642,51 @@ const LoginForm = () => {
       });
       const payload = buildAssertionResult(assertion);
       if (!payload) {
-        showError('Passkey 验证失败，请重试');
+        setFormError(t('Passkey 验证失败，请重试'));
         return;
       }
 
       const finishRes = await API.post(
         '/api/user/passkey/login/finish',
         payload,
+        { skipErrorHandler: true },
       );
       const finish = finishRes.data;
       if (finish.success) {
+        clearAuthFailure();
         rememberSuccessfulPasskeyRPID(data?.rp_id || selectedPasskeyRPID);
         markFeatureUpdatePromptPending();
         userDispatch({ type: 'login', payload: finish.data });
         setUserData(finish.data);
         updateAPI();
-        showSuccess('登录成功！');
+        showSuccess(t('登录成功！'));
         navigate('/console');
       } else {
-        showError(finish.message || 'Passkey 登录失败，请重试');
+        const blocking = extractBlockingAuthFailure(finish, {
+          method: 'passkey',
+        });
+        if (blocking) {
+          openAuthFailurePage(blocking);
+          return;
+        }
+        setFormError(
+          extractAuthErrorMessage(finish, t('Passkey 登录失败，请重试')),
+        );
       }
     } catch (error) {
-      if (error?.name === 'AbortError') {
-        showInfo('已取消 Passkey 登录');
+      if (error?.name === 'AbortError' || error?.name === 'NotAllowedError') {
+        showInfo(t('已取消 Passkey 登录'));
       } else {
-        showError('Passkey 登录失败，请重试');
+        const blocking = extractBlockingAuthFailure(error, {
+          method: 'passkey',
+        });
+        if (blocking) {
+          openAuthFailurePage(blocking);
+        } else {
+          setFormError(
+            extractAuthErrorMessage(error, t('Passkey 登录失败，请重试')),
+          );
+        }
       }
     } finally {
       setPasskeyLoading(false);
@@ -585,6 +702,7 @@ const LoginForm = () => {
 
   // 包装的其他登录选项点击处理
   const handleOtherLoginOptionsClick = () => {
+    setFormError('');
     setOtherLoginOptionsLoading(true);
     setShowEmailLogin(false);
     setOtherLoginOptionsLoading(false);
@@ -592,11 +710,12 @@ const LoginForm = () => {
 
   // 2FA验证成功处理
   const handle2FASuccess = (data) => {
+    clearAuthFailure();
     markFeatureUpdatePromptPending();
     userDispatch({ type: 'login', payload: data });
     setUserData(data);
     updateAPI();
-    showSuccess('登录成功！');
+    showSuccess(t('登录成功！'));
     navigate('/console');
   };
 
@@ -624,6 +743,17 @@ const LoginForm = () => {
               </Title>
             </div>
             <div className='px-2 py-8'>
+              {formError ? (
+                <Banner
+                  type='danger'
+                  fullMode={false}
+                  bordered
+                  closeIcon={null}
+                  title={t('登录失败')}
+                  description={formError}
+                  className='mb-4 !rounded-lg'
+                />
+              ) : null}
               <div className='space-y-3'>
                 {status.wechat_login && (
                   <Button
@@ -847,7 +977,12 @@ const LoginForm = () => {
                 <div className='mt-6'>
                   <Checkbox
                     checked={agreedToTerms}
-                    onChange={(e) => setAgreedToTerms(e.target.checked)}
+                    onChange={(e) => {
+                      setAgreedToTerms(e.target.checked);
+                      if (e.target.checked && formError) {
+                        setFormError('');
+                      }
+                    }}
                   >
                     <Text size='small' className='text-gray-600'>
                       {t('我已阅读并同意')}
@@ -917,6 +1052,17 @@ const LoginForm = () => {
               </Title>
             </div>
             <div className='px-2 py-8'>
+              {formError ? (
+                <Banner
+                  type='danger'
+                  fullMode={false}
+                  bordered
+                  closeIcon={null}
+                  title={t('登录失败')}
+                  description={formError}
+                  className='mb-4 !rounded-lg'
+                />
+              ) : null}
               {status.passkey_login && passkeySupported && (
                 <>
                   {passkeyRPIDs.length > 1 && (
@@ -969,7 +1115,12 @@ const LoginForm = () => {
                   <div className='pt-4'>
                     <Checkbox
                       checked={agreedToTerms}
-                      onChange={(e) => setAgreedToTerms(e.target.checked)}
+                      onChange={(e) => {
+                        setAgreedToTerms(e.target.checked);
+                        if (e.target.checked && formError) {
+                          setFormError('');
+                        }
+                      }}
                     >
                       <Text size='small' className='text-gray-600'>
                         {t('我已阅读并同意')}
@@ -1078,7 +1229,10 @@ const LoginForm = () => {
         visible={showWeChatLoginModal}
         maskClosable={true}
         onOk={onSubmitWeChatVerificationCode}
-        onCancel={() => setShowWeChatLoginModal(false)}
+        onCancel={() => {
+          setShowWeChatLoginModal(false);
+          setWechatError('');
+        }}
         okText={t('登录')}
         centered={true}
         okButtonProps={{
@@ -1095,16 +1249,27 @@ const LoginForm = () => {
           </p>
         </div>
 
-        <Form>
-          <Form.Input
-            field='wechat_verification_code'
-            placeholder={t('验证码')}
-            label={t('验证码')}
-            value={inputs.wechat_verification_code}
-            onChange={(value) =>
-              handleChange('wechat_verification_code', value)
-            }
+        {wechatError ? (
+          <Banner
+            type='danger'
+            fullMode={false}
+            bordered
+            closeIcon={null}
+            description={wechatError}
+            className='mb-4 !rounded-lg'
           />
+        ) : null}
+
+        <Form>
+          <Form.Slot label={t('验证码')}>
+            <Input
+              placeholder={t('验证码')}
+              value={inputs.wechat_verification_code}
+              onChange={(value) =>
+                handleChange('wechat_verification_code', value)
+              }
+            />
+          </Form.Slot>
         </Form>
       </Modal>
     );

@@ -17,12 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { getUserIdFromLocalStorage, showError } from './utils';
 import {
-  getUserIdFromLocalStorage,
-  showError,
-  getAccountDisabledDialogPayload,
-  showAccountDisabledDialog,
-} from './utils';
+  extractAccountDisabledPayload,
+  openAuthFailurePage,
+} from './authFailure';
 import axios from 'axios';
 import i18n from '../i18n/i18n';
 import { buildNodeLocAuthorizationURL } from './nodeloc';
@@ -54,11 +53,13 @@ function redirectToOAuthUrl(url, options = {}) {
 function patchAPIInstance(instance) {
   instance.interceptors.response.use(
     (response) => {
-      const accountDisabledPayload = getAccountDisabledDialogPayload(
-        response?.data,
-      );
-      if (accountDisabledPayload) {
-        showAccountDisabledDialog(accountDisabledPayload);
+      if (!response.config?.skipErrorHandler) {
+        const accountDisabledPayload = extractAccountDisabledPayload(
+          response?.data,
+        );
+        if (accountDisabledPayload) {
+          openAuthFailurePage(accountDisabledPayload);
+        }
       }
       return response;
     },
@@ -69,6 +70,13 @@ function patchAPIInstance(instance) {
       }
       // 如果请求配置中显式要求跳过全局错误处理，则不弹出默认错误提示
       if (error.config && error.config.skipErrorHandler) {
+        return Promise.reject(error);
+      }
+      const accountDisabledPayload = extractAccountDisabledPayload(
+        error?.response?.data,
+      );
+      if (accountDisabledPayload) {
+        openAuthFailurePage(accountDisabledPayload);
         return Promise.reject(error);
       }
       showError(error);

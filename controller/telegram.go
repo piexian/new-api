@@ -84,6 +84,7 @@ func TelegramBind(c *gin.Context) {
 func TelegramLogin(c *gin.Context) {
 	if !common.TelegramOAuthEnabled {
 		c.JSON(200, gin.H{
+			"code":    "oauth_not_enabled",
 			"message": "管理员未开启通过 Telegram 登录以及注册",
 			"success": false,
 		})

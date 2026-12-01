@@ -112,7 +112,7 @@ func WeChatAuth(c *gin.Context) {
 				return
 			}
 		} else {
-			common.ApiErrorI18n(c, i18n.MsgUserOAuthRegisterDisabled)
+			apiLoginErrorI18n(c, "oauth_register_disabled", i18n.MsgUserOAuthRegisterDisabled)
 			return
 		}
 	}

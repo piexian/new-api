@@ -34,6 +34,7 @@ import { Route as authRegisterRouteImport } from './routes/(auth)/register'
 import { Route as authOtpRouteImport } from './routes/(auth)/otp'
 import { Route as authOauthRouteImport } from './routes/(auth)/oauth'
 import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-password'
+import { Route as authAuthFailedRouteImport } from './routes/(auth)/auth-failed'
 import { Route as AuthenticatedSystemSettingsRouteRouteImport } from './routes/_authenticated/system-settings/route'
 import { Route as AuthenticatedRiskRouteRouteImport } from './routes/_authenticated/risk/route'
 import { Route as PricingModelIdIndexRouteImport } from './routes/pricing/$modelId/index'
@@ -205,6 +206,11 @@ const authOauthRoute = authOauthRouteImport.update({
 const authForgotPasswordRoute = authForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => authRouteRoute,
+} as any)
+const authAuthFailedRoute = authAuthFailedRouteImport.update({
+  id: '/auth-failed',
+  path: '/auth-failed',
   getParentRoute: () => authRouteRoute,
 } as any)
 const AuthenticatedSystemSettingsRouteRoute =
@@ -500,6 +506,7 @@ export interface FileRoutesByFullPath {
   '/user-agreement': typeof UserAgreementRoute
   '/risk': typeof AuthenticatedRiskRouteRouteWithChildren
   '/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
+  '/auth-failed': typeof authAuthFailedRoute
   '/forgot-password': typeof authForgotPasswordRoute
   '/oauth': typeof authOauthRoute
   '/otp': typeof authOtpRoute
@@ -572,6 +579,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/user-agreement': typeof UserAgreementRoute
+  '/auth-failed': typeof authAuthFailedRoute
   '/forgot-password': typeof authForgotPasswordRoute
   '/oauth': typeof authOauthRoute
   '/otp': typeof authOtpRoute
@@ -649,6 +657,7 @@ export interface FileRoutesById {
   '/user-agreement': typeof UserAgreementRoute
   '/_authenticated/risk': typeof AuthenticatedRiskRouteRouteWithChildren
   '/_authenticated/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
+  '/(auth)/auth-failed': typeof authAuthFailedRoute
   '/(auth)/forgot-password': typeof authForgotPasswordRoute
   '/(auth)/oauth': typeof authOauthRoute
   '/(auth)/otp': typeof authOtpRoute
@@ -725,6 +734,7 @@ export interface FileRouteTypes {
     | '/user-agreement'
     | '/risk'
     | '/system-settings'
+    | '/auth-failed'
     | '/forgot-password'
     | '/oauth'
     | '/otp'
@@ -797,6 +807,7 @@ export interface FileRouteTypes {
     | '/'
     | '/privacy-policy'
     | '/user-agreement'
+    | '/auth-failed'
     | '/forgot-password'
     | '/oauth'
     | '/otp'
@@ -873,6 +884,7 @@ export interface FileRouteTypes {
     | '/user-agreement'
     | '/_authenticated/risk'
     | '/_authenticated/system-settings'
+    | '/(auth)/auth-failed'
     | '/(auth)/forgot-password'
     | '/(auth)/oauth'
     | '/(auth)/otp'
@@ -1138,6 +1150,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof authForgotPasswordRouteImport
+      parentRoute: typeof authRouteRoute
+    }
+    '/(auth)/auth-failed': {
+      id: '/(auth)/auth-failed'
+      path: '/auth-failed'
+      fullPath: '/auth-failed'
+      preLoaderRoute: typeof authAuthFailedRouteImport
       parentRoute: typeof authRouteRoute
     }
     '/_authenticated/system-settings': {
@@ -1487,6 +1506,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface authRouteRouteChildren {
+  authAuthFailedRoute: typeof authAuthFailedRoute
   authForgotPasswordRoute: typeof authForgotPasswordRoute
   authOauthRoute: typeof authOauthRoute
   authOtpRoute: typeof authOtpRoute
@@ -1498,6 +1518,7 @@ interface authRouteRouteChildren {
 }
 
 const authRouteRouteChildren: authRouteRouteChildren = {
+  authAuthFailedRoute: authAuthFailedRoute,
   authForgotPasswordRoute: authForgotPasswordRoute,
   authOauthRoute: authOauthRoute,
   authOtpRoute: authOtpRoute,

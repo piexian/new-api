@@ -31,6 +31,11 @@ import {
 } from '../constants/playground.constants';
 import { TABLE_COMPACT_MODES_KEY } from '../constants';
 import { MOBILE_BREAKPOINT } from '../hooks/common/useIsMobile';
+import {
+  extractAccountDisabledPayload,
+  isRecentAuthFailureMessage,
+  openAuthFailurePage,
+} from './authFailure';
 
 const HTMLToastContent = ({ htmlContent }) => {
   return <div dangerouslySetInnerHTML={{ __html: htmlContent }} />;
@@ -108,11 +113,6 @@ let showWarningOptions = { autoClose: toastConstants.WARNING_TIMEOUT };
 let showSuccessOptions = { autoClose: toastConstants.SUCCESS_TIMEOUT };
 let showInfoOptions = { autoClose: toastConstants.INFO_TIMEOUT };
 let showNoticeOptions = { autoClose: false };
-let lastAccountDisabledDialogKey = '';
-let lastAccountDisabledDialogMessage = '';
-let lastAccountDisabledDialogAt = 0;
-
-export const ACCOUNT_DISABLED_DIALOG_EVENT = 'newapi:account-disabled-dialog';
 
 const isMobileScreen = window.matchMedia(
   `(max-width: ${MOBILE_BREAKPOINT - 1}px)`,
@@ -131,80 +131,15 @@ if (isMobileScreen) {
   // showNoticeOptions.transition = 'flip';
 }
 
-export function getAccountDisabledDialogPayload(error) {
-  const responseData = error?.response?.data ?? error;
-  if (!responseData || typeof responseData !== 'object') {
-    return null;
-  }
-
-  const businessData =
-    responseData.data && typeof responseData.data === 'object'
-      ? responseData.data
-      : responseData;
-
-  if (businessData.error_type !== 'user_disabled') {
-    return null;
-  }
-
-  return {
-    message:
-      typeof responseData.message === 'string' ? responseData.message : '',
-    reason:
-      typeof businessData.disable_reason === 'string'
-        ? businessData.disable_reason
-        : '',
-    userId:
-      typeof businessData.user_id === 'number' ||
-      typeof businessData.user_id === 'string'
-        ? businessData.user_id
-        : undefined,
-    username:
-      typeof businessData.username === 'string' ? businessData.username : '',
-    disabledUntil:
-      typeof businessData.disabled_until === 'number'
-        ? businessData.disabled_until
-        : undefined,
-  };
-}
-
-export function showAccountDisabledDialog(payload) {
-  if (typeof window === 'undefined') {
-    return;
-  }
-
-  const key = `${payload?.message || ''}\n${payload?.reason || ''}\n${payload?.userId || ''}\n${payload?.username || ''}\n${payload?.disabledUntil || ''}`;
-  const now = Date.now();
-  if (
-    key === lastAccountDisabledDialogKey &&
-    now - lastAccountDisabledDialogAt < 500
-  ) {
-    return;
-  }
-
-  lastAccountDisabledDialogKey = key;
-  lastAccountDisabledDialogMessage = payload?.message || '';
-  lastAccountDisabledDialogAt = now;
-
-  window.dispatchEvent(
-    new CustomEvent(ACCOUNT_DISABLED_DIALOG_EVENT, {
-      detail: payload,
-    }),
-  );
-}
-
 export function showError(error) {
   console.error(error);
-  const accountDisabledPayload = getAccountDisabledDialogPayload(error);
+  const accountDisabledPayload = extractAccountDisabledPayload(error);
   if (accountDisabledPayload) {
-    showAccountDisabledDialog(accountDisabledPayload);
+    openAuthFailurePage(accountDisabledPayload);
     return;
   }
 
-  if (
-    typeof error === 'string' &&
-    error === lastAccountDisabledDialogMessage &&
-    Date.now() - lastAccountDisabledDialogAt < 1500
-  ) {
+  if (isRecentAuthFailureMessage(error)) {
     return;
   }
 

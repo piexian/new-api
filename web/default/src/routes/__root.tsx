@@ -22,6 +22,7 @@ import {
   createRootRouteWithContext,
   Outlet,
   redirect,
+  useNavigate,
 } from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import { useEffect } from 'react'
@@ -34,8 +35,12 @@ import { GeneralError } from '@/features/errors/general-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
 import { getSetupStatus } from '@/features/setup/api'
 import { useSystemConfig } from '@/hooks/use-system-config'
+import { api } from '@/lib/api'
+import { AUTH_FAILURE_EVENT, type AuthFailurePayload } from '@/lib/auth-failure'
+import { useAuthStore } from '@/stores/auth-store'
 
 function RootComponent() {
+  const navigate = useNavigate()
   // Load system configuration (logo, system name, etc.) from backend
   useSystemConfig({ autoLoad: true })
 
@@ -45,6 +50,45 @@ function RootComponent() {
       saveAffiliateCode(aff)
     }
   }, [])
+
+  useEffect(() => {
+    const handleAuthFailure = (event: Event) => {
+      const customEvent = event as CustomEvent<AuthFailurePayload>
+      const detail = customEvent.detail
+      if (!detail) return
+      customEvent.preventDefault()
+
+      if (detail.variant === 'disabled') {
+        try {
+          useAuthStore.getState().auth.reset()
+        } catch {
+          /* empty */
+        }
+        try {
+          window.localStorage.removeItem('uid')
+        } catch {
+          /* empty */
+        }
+        void api
+          .get('/api/user/logout', {
+            skipBusinessError: true,
+            skipErrorHandler: true,
+          })
+          .catch(() => {
+            /* empty */
+          })
+      }
+
+      if (window.location.pathname !== '/auth-failed') {
+        navigate({ to: '/auth-failed' as never, replace: true })
+      }
+    }
+
+    window.addEventListener(AUTH_FAILURE_EVENT, handleAuthFailure)
+    return () => {
+      window.removeEventListener(AUTH_FAILURE_EVENT, handleAuthFailure)
+    }
+  }, [navigate])
 
   return (
     <ThemeCustomizationProvider>

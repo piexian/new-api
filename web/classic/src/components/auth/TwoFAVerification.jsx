@@ -16,8 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { API, showError, showSuccess } from '../../helpers';
 import {
+  API,
+  clearAuthFailure,
+  extractAuthErrorMessage,
+  extractBlockingAuthFailure,
+  openAuthFailurePage,
+  showSuccess,
+} from '../../helpers';
+import {
+  Banner,
   Button,
   Card,
   Divider,
@@ -26,46 +34,74 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const { Title, Text, Paragraph } = Typography;
 
 const TwoFAVerification = ({ onSuccess, onBack, isModal = false }) => {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [useBackupCode, setUseBackupCode] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
+  const [formError, setFormError] = useState('');
+
+  const handleCodeChange = (value) => {
+    setVerificationCode(value);
+    if (formError) {
+      setFormError('');
+    }
+  };
 
   const handleSubmit = async () => {
+    setFormError('');
     if (!verificationCode) {
-      showError('请输入验证码');
+      setFormError(t('请输入验证码'));
       return;
     }
     // Validate code format
     if (useBackupCode && verificationCode.length !== 8) {
-      showError('备用码必须是8位');
+      setFormError(t('备用码必须是8位'));
       return;
     } else if (!useBackupCode && !/^\d{6}$/.test(verificationCode)) {
-      showError('验证码必须是6位数字');
+      setFormError(t('验证码必须是6位数字'));
       return;
     }
 
     setLoading(true);
     try {
-      const res = await API.post('/api/user/login/2fa', {
-        code: verificationCode,
-      });
+      const res = await API.post(
+        '/api/user/login/2fa',
+        {
+          code: verificationCode,
+        },
+        { skipErrorHandler: true },
+      );
 
       if (res.data.success) {
-        showSuccess('登录成功');
+        clearAuthFailure();
+        showSuccess(t('登录成功'));
         // 保存用户信息到本地存储
         localStorage.setItem('user', JSON.stringify(res.data.data));
         if (onSuccess) {
           onSuccess(res.data.data);
         }
       } else {
-        showError(res.data.message);
+        const blocking = extractBlockingAuthFailure(res.data, {
+          method: '2fa',
+        });
+        if (blocking) {
+          openAuthFailurePage(blocking);
+          return;
+        }
+        setFormError(extractAuthErrorMessage(res.data, t('验证失败，请重试')));
       }
     } catch (error) {
-      showError('验证失败，请重试');
+      const blocking = extractBlockingAuthFailure(error, { method: '2fa' });
+      if (blocking) {
+        openAuthFailurePage(blocking);
+        return;
+      }
+      setFormError(extractAuthErrorMessage(error, t('验证失败，请重试')));
     } finally {
       setLoading(false);
     }
@@ -84,18 +120,32 @@ const TwoFAVerification = ({ onSuccess, onBack, isModal = false }) => {
           请输入认证器应用显示的验证码完成登录
         </Paragraph>
 
-        <Form onSubmit={handleSubmit}>
-          <Form.Input
-            field='code'
-            label={useBackupCode ? '备用码' : '验证码'}
-            placeholder={useBackupCode ? '请输入8位备用码' : '请输入6位验证码'}
-            value={verificationCode}
-            onChange={setVerificationCode}
-            onKeyPress={handleKeyPress}
-            size='large'
-            style={{ marginBottom: 16 }}
-            autoFocus
+        {formError ? (
+          <Banner
+            type='danger'
+            fullMode={false}
+            bordered
+            closeIcon={null}
+            description={formError}
+            className='!rounded-lg'
           />
+        ) : null}
+
+        <Form onSubmit={handleSubmit}>
+          <Form.Slot label={useBackupCode ? '备用码' : '验证码'}>
+            <Input
+              placeholder={
+                useBackupCode ? '请输入8位备用码' : '请输入6位验证码'
+              }
+              inputMode={useBackupCode ? 'text' : 'numeric'}
+              value={verificationCode}
+              onChange={handleCodeChange}
+              onKeyPress={handleKeyPress}
+              size='large'
+              style={{ marginBottom: 16 }}
+              autoFocus
+            />
+          </Form.Slot>
 
           <Button
             htmlType='submit'
@@ -118,6 +168,7 @@ const TwoFAVerification = ({ onSuccess, onBack, isModal = false }) => {
             onClick={() => {
               setUseBackupCode(!useBackupCode);
               setVerificationCode('');
+              setFormError('');
             }}
             style={{ marginRight: 16, color: '#1890ff', padding: 0 }}
           >
@@ -167,18 +218,32 @@ const TwoFAVerification = ({ onSuccess, onBack, isModal = false }) => {
           </Paragraph>
         </div>
 
-        <Form onSubmit={handleSubmit}>
-          <Form.Input
-            field='code'
-            label={useBackupCode ? '备用码' : '验证码'}
-            placeholder={useBackupCode ? '请输入8位备用码' : '请输入6位验证码'}
-            value={verificationCode}
-            onChange={setVerificationCode}
-            onKeyPress={handleKeyPress}
-            size='large'
-            style={{ marginBottom: 16 }}
-            autoFocus
+        {formError ? (
+          <Banner
+            type='danger'
+            fullMode={false}
+            bordered
+            closeIcon={null}
+            description={formError}
+            className='mb-4 !rounded-lg'
           />
+        ) : null}
+
+        <Form onSubmit={handleSubmit}>
+          <Form.Slot label={useBackupCode ? '备用码' : '验证码'}>
+            <Input
+              placeholder={
+                useBackupCode ? '请输入8位备用码' : '请输入6位验证码'
+              }
+              inputMode={useBackupCode ? 'text' : 'numeric'}
+              value={verificationCode}
+              onChange={handleCodeChange}
+              onKeyPress={handleKeyPress}
+              size='large'
+              style={{ marginBottom: 16 }}
+              autoFocus
+            />
+          </Form.Slot>
 
           <Button
             htmlType='submit'
@@ -201,6 +266,7 @@ const TwoFAVerification = ({ onSuccess, onBack, isModal = false }) => {
             onClick={() => {
               setUseBackupCode(!useBackupCode);
               setVerificationCode('');
+              setFormError('');
             }}
             style={{ marginRight: 16, color: '#1890ff', padding: 0 }}
           >

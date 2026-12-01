@@ -61,7 +61,8 @@ export async function login(payload: LoginPayload) {
       {
         username: payload.username,
         ...passwordFields,
-      }
+      },
+      { skipBusinessError: true, skipErrorHandler: true }
     )
     if (payload.passwordEncryptionEnabled && !res.data?.success) {
       clearPasswordEncryptionCache()
@@ -77,7 +78,10 @@ export async function login(payload: LoginPayload) {
 
 // Two-factor authentication login
 export async function login2fa(payload: TwoFAPayload) {
-  const res = await api.post<Login2FAResponse>('/api/user/login/2fa', payload)
+  const res = await api.post<Login2FAResponse>('/api/user/login/2fa', payload, {
+    skipBusinessError: true,
+    skipErrorHandler: true,
+  })
   return res.data
 }
 
@@ -126,6 +130,8 @@ export async function getOAuthState(affiliateCode = ''): Promise<string> {
 export async function wechatLoginByCode(code: string): Promise<ApiResponse> {
   const res = await api.get('/api/oauth/wechat', {
     params: { code, aff: getAffiliateCode() || undefined },
+    skipBusinessError: true,
+    skipErrorHandler: true,
   })
   return res.data
 }

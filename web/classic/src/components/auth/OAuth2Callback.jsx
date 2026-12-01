@@ -22,7 +22,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   API,
-  showError,
+  clearAuthFailure,
+  extractBlockingAuthFailure,
+  openAuthFailurePage,
   showSuccess,
   updateAPI,
   setUserData,
@@ -167,8 +169,8 @@ const OAuth2Callback = (props) => {
   // 最大重试次数
   const MAX_RETRIES = 3;
 
-  // 已登录用户的失败回调返回个人设置页，未登录返回登录页
-  const failurePath = userState.user ? '/console/personal' : '/login';
+  // 已登录用户视为绑定回调，未登录视为登录回调
+  const callbackMode = userState.user ? 'bind' : 'login';
 
   const sendCode = async (params, isSteam = false, retry = 0) => {
     try {
@@ -179,7 +181,7 @@ const OAuth2Callback = (props) => {
         : `/api/oauth/${encodeURIComponent(props.type)}?${params.toString()}`;
       const { data: resData } = await API.get(url, { skipErrorHandler: true });
 
-      const { success, message, data } = resData;
+      const { success, data } = resData;
 
       if (!success) {
         if (resData.code === 'oauth_ownership_transfer_required' && data) {
@@ -187,12 +189,19 @@ const OAuth2Callback = (props) => {
           setOwnershipError('');
           return;
         }
-        // 业务错误不重试，直接显示错误
-        showError(message || t('授权失败'));
-        navigate(failurePath, { replace: true });
+        const failure = extractBlockingAuthFailure(resData, {
+          method: props.type,
+          mode: callbackMode,
+          forcePage: true,
+          fallbackMessage: t('授权失败'),
+        });
+        if (failure) {
+          openAuthFailurePage(failure);
+        }
         return;
       }
 
+      clearAuthFailure();
       if (data?.action === 'bind') {
         showSuccess(t('绑定成功！'));
         navigate('/console/personal');
@@ -213,11 +222,15 @@ const OAuth2Callback = (props) => {
         return sendCode(params, isSteam, retry + 1);
       }
 
-      // 重试次数耗尽，提示错误并返回设置页面
-      showError(
-        error.response?.data?.message || error.message || t('授权失败'),
-      );
-      navigate(failurePath, { replace: true });
+      const failure = extractBlockingAuthFailure(error, {
+        method: props.type,
+        mode: callbackMode,
+        forcePage: true,
+        fallbackMessage: t('授权失败'),
+      });
+      if (failure) {
+        openAuthFailurePage(failure);
+      }
     }
   };
 
@@ -245,10 +258,15 @@ const OAuth2Callback = (props) => {
       const isSteam = props.type === 'steam';
       const params = getOAuthCallbackParams(searchParams);
 
-      // 参数缺失直接返回（Steam 使用 OpenID，回调无 code；授权拒绝无 code 但有 error）
+      // 参数缺失直接展示失败页（Steam 使用 OpenID，回调无 code；授权拒绝无 code 但有 error）
       if (!isSteam && !params.get('code') && !params.get('error')) {
-        showError(t('未获取到授权码'));
-        navigate(failurePath, { replace: true });
+        openAuthFailurePage({
+          variant: 'failed',
+          code: 'oauth_authorization_failed',
+          message: t('未获取到授权码'),
+          method: props.type,
+          mode: callbackMode,
+        });
         return;
       }
 

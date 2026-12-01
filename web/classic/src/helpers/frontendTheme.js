@@ -29,6 +29,7 @@ const defaultFrontendRoutes = [
   { from: '/console/chat/', to: '/chat/', preserveSuffix: true },
   { from: '/console', to: '/dashboard' },
   { from: '/login', to: '/sign-in' },
+  { from: '/login-failed', to: '/auth-failed' },
   { from: '/register', to: '/sign-up' },
   { from: '/reset', to: '/forgot-password' },
 ];

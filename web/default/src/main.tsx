@@ -37,7 +37,6 @@ import { restoreFrontendThemePreference } from '@/lib/frontend-theme'
 import { handleServerError } from '@/lib/handle-server-error'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { AccountDisabledDialog } from './components/account-disabled-dialog'
 import { FrontendSwitchGuideDialog } from './components/frontend-switch-guide-dialog'
 import { DirectionProvider } from './context/direction-provider'
 import { FontProvider } from './context/font-provider'
@@ -187,7 +186,6 @@ if (!rootElement.innerHTML) {
             <DirectionProvider>
               <RouterProvider router={router} />
               <FrontendSwitchGuideDialog />
-              <AccountDisabledDialog />
             </DirectionProvider>
           </FontProvider>
         </ThemeProvider>

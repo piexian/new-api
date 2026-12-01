@@ -176,6 +176,7 @@ func HandleOAuth(c *gin.Context) {
 	if state == "" || session.Get("oauth_state") == nil || state != session.Get("oauth_state").(string) {
 		c.JSON(http.StatusForbidden, gin.H{
 			"success": false,
+			"code":    "oauth_state_invalid",
 			"message": i18n.T(c, i18n.MsgOAuthStateInvalid),
 		})
 		return
@@ -184,7 +185,7 @@ func HandleOAuth(c *gin.Context) {
 	// 先做可用性与授权错误检查，再区分登录与绑定流程。
 	// 2. Check if provider is enabled
 	if !provider.IsEnabled() {
-		common.ApiErrorI18n(c, i18n.MsgOAuthNotEnabled, providerParams(provider.GetName()))
+		apiLoginErrorI18n(c, "oauth_not_enabled", i18n.MsgOAuthNotEnabled, providerParams(provider.GetName()))
 		return
 	}
 
@@ -192,13 +193,16 @@ func HandleOAuth(c *gin.Context) {
 	errorCode := c.Query("error")
 	if errorCode != "" {
 		errorDescription := c.Query("error_description")
+		responseCode := "oauth_authorization_failed"
 		if errorCode == "access_denied" {
+			responseCode = "oauth_access_denied"
 			errorDescription = i18n.T(c, i18n.MsgOAuthAccessDenied)
 		} else if errorDescription == "" {
 			errorDescription = i18n.T(c, i18n.MsgOAuthAuthorizationFailed)
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
+			"code":    responseCode,
 			"message": errorDescription,
 		})
 		return
@@ -239,11 +243,11 @@ func HandleOAuth(c *gin.Context) {
 		}
 		switch e := err.(type) {
 		case *OAuthUserDeletedError:
-			common.ApiErrorI18n(c, i18n.MsgOAuthUserDeleted)
+			apiLoginErrorI18n(c, "oauth_user_deleted", i18n.MsgOAuthUserDeleted)
 		case *OAuthRegistrationDisabledError:
-			common.ApiErrorI18n(c, i18n.MsgUserOAuthRegisterDisabled)
+			apiLoginErrorI18n(c, "oauth_register_disabled", i18n.MsgUserOAuthRegisterDisabled)
 		case *GitHubAccountAgeTooYoungError:
-			common.ApiErrorI18n(c, i18n.MsgOAuthGitHubAccountTooYoung, e.Params)
+			apiLoginErrorI18n(c, "oauth_github_account_too_young", i18n.MsgOAuthGitHubAccountTooYoung, e.Params)
 		case *OAuthEmailAlreadyTakenError, *oauth.OAuthError:
 			handleOAuthError(c, err)
 		default:
@@ -268,7 +272,7 @@ func HandleOAuth(c *gin.Context) {
 // handleOAuthBind handles binding OAuth account to existing user
 func handleOAuthBind(c *gin.Context, providerKey string, provider oauth.Provider) {
 	if !provider.IsEnabled() {
-		common.ApiErrorI18n(c, i18n.MsgOAuthNotEnabled, providerParams(provider.GetName()))
+		apiLoginErrorI18n(c, "oauth_not_enabled", i18n.MsgOAuthNotEnabled, providerParams(provider.GetName()))
 		return
 	}
 
@@ -289,13 +293,13 @@ func handleOAuthBind(c *gin.Context, providerKey string, provider oauth.Provider
 
 	// Check if this OAuth account is already bound (check both new ID and legacy ID)
 	if provider.IsUserIDTaken(oauthUser.ProviderUserID) {
-		common.ApiErrorI18n(c, i18n.MsgOAuthAlreadyBound, providerParams(provider.GetName()))
+		apiLoginErrorI18n(c, "oauth_already_bound", i18n.MsgOAuthAlreadyBound, providerParams(provider.GetName()))
 		return
 	}
 	// Also check legacy ID to prevent duplicate bindings during migration period
 	if legacyID, ok := oauthUser.Extra["legacy_id"].(string); ok && legacyID != "" {
 		if provider.IsUserIDTaken(legacyID) {
-			common.ApiErrorI18n(c, i18n.MsgOAuthAlreadyBound, providerParams(provider.GetName()))
+			apiLoginErrorI18n(c, "oauth_already_bound", i18n.MsgOAuthAlreadyBound, providerParams(provider.GetName()))
 			return
 		}
 	}
@@ -632,12 +636,12 @@ func handleOAuthError(c *gin.Context, err error) {
 	case *oauth.AccessDeniedError:
 		common.ApiErrorMsg(c, e.Message)
 	case *oauth.TrustLevelError:
-		common.ApiErrorI18n(c, i18n.MsgOAuthTrustLevelLow)
+		apiLoginErrorI18n(c, "oauth_trust_level_low", i18n.MsgOAuthTrustLevelLow)
 	case *OAuthEmailAlreadyTakenError:
 		if e.OpportunityUnavailable {
-			common.ApiErrorI18n(c, i18n.MsgOAuthOwnershipTransferUnavailable, providerParams(e.Provider))
+			apiLoginErrorI18n(c, "oauth_ownership_transfer_unavailable", i18n.MsgOAuthOwnershipTransferUnavailable, providerParams(e.Provider))
 		} else {
-			common.ApiErrorI18n(c, i18n.MsgOAuthEmailAlreadyBound, providerParams(e.Provider))
+			apiLoginErrorI18n(c, "oauth_email_already_bound", i18n.MsgOAuthEmailAlreadyBound, providerParams(e.Provider))
 		}
 	default:
 		common.ApiError(c, err)

@@ -20,7 +20,10 @@ import axios, { type AxiosRequestConfig } from 'axios'
 import { t } from 'i18next'
 import { toast } from 'sonner'
 
-import { showAccountDisabledDialog } from '@/lib/account-disabled-dialog'
+import {
+  extractAccountDisabledPayload,
+  openAuthFailurePage,
+} from '@/lib/auth-failure'
 import { useAuthStore } from '@/stores/auth-store'
 
 declare module 'axios' {
@@ -79,60 +82,10 @@ api.get = ((url: string, config: ApiRequestConfig = {}) => {
 // Response Interceptor
 // ============================================================================
 
-type BusinessErrorData = {
-  error_type?: unknown
-  disable_reason?: unknown
-  user_id?: unknown
-  username?: unknown
-  disabled_until?: unknown
-}
-
-function isAccountDisabledResponse(data: unknown) {
-  if (!data || typeof data !== 'object') return false
-
-  const responseData = data as {
-    message?: unknown
-    data?: BusinessErrorData
-  }
-
-  return responseData.data?.error_type === 'user_disabled'
-}
-
 function showBusinessError(data: unknown) {
-  if (isAccountDisabledResponse(data)) {
-    const responseData = data as {
-      message?: unknown
-      data?: BusinessErrorData
-    }
-    const message =
-      typeof responseData.message === 'string' ? responseData.message : ''
-    const reason =
-      typeof responseData.data?.disable_reason === 'string'
-        ? responseData.data.disable_reason
-        : ''
-    const rawUserId = responseData.data?.user_id
-    const userId =
-      typeof rawUserId === 'number' || typeof rawUserId === 'string'
-        ? rawUserId
-        : undefined
-    const username =
-      typeof responseData.data?.username === 'string'
-        ? responseData.data.username
-        : undefined
-    const rawDisabledUntil = responseData.data?.disabled_until
-    const disabledUntil =
-      typeof rawDisabledUntil === 'number' && Number.isFinite(rawDisabledUntil)
-        ? rawDisabledUntil
-        : undefined
-
-    showAccountDisabledDialog({
-      title: t('Account disabled'),
-      message,
-      reason,
-      userId,
-      username,
-      disabledUntil,
-    })
+  const disabledPayload = extractAccountDisabledPayload(data)
+  if (disabledPayload) {
+    openAuthFailurePage(disabledPayload)
     return
   }
 
@@ -175,6 +128,12 @@ api.interceptors.response.use(
       if (window.location.pathname !== '/profile') {
         window.location.assign('/profile')
       }
+      return Promise.reject(error)
+    }
+
+    const disabledPayload = extractAccountDisabledPayload(error?.response?.data)
+    if (disabledPayload) {
+      openAuthFailurePage(disabledPayload)
       return Promise.reject(error)
     }
 

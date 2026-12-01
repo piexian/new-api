@@ -50,6 +50,7 @@ func disabledUserBusinessResponse(c *gin.Context, reason string, disabledUntil i
 	message := disabledUserMessage(c, reason)
 	c.JSON(http.StatusOK, gin.H{
 		"success": false,
+		"code":    "user_disabled",
 		"message": message,
 		"data": gin.H{
 			"error_type":     "user_disabled",

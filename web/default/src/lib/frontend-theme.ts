@@ -48,6 +48,7 @@ const classicRouteMap: ClassicRouteMap[] = [
   { from: '/chat/', to: '/console/chat/', preserveSuffix: true },
   { from: '/dashboard', to: '/console' },
   { from: '/sign-in', to: '/login' },
+  { from: '/auth-failed', to: '/login-failed' },
   { from: '/sign-up', to: '/register' },
   { from: '/forgot-password', to: '/reset' },
 ]

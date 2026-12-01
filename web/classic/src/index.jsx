@@ -30,7 +30,6 @@ import { ThemeProvider } from './context/Theme';
 import { restoreFrontendThemePreference } from './helpers/frontendTheme';
 import PageLayout from './components/layout/PageLayout';
 import PasswordSetupGuard from './components/auth/PasswordSetupGuard';
-import AccountDisabledDialog from './components/common/AccountDisabledDialog';
 import './i18n/i18n';
 import './index.css';
 import { LocaleProvider } from '@douyinfe/semi-ui';
@@ -78,7 +77,6 @@ root.render(
               <PasswordSetupGuard>
                 <PageLayout />
               </PasswordSetupGuard>
-              <AccountDisabledDialog />
             </SemiLocaleWrapper>
           </ThemeProvider>
         </BrowserRouter>

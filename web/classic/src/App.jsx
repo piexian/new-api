@@ -39,15 +39,18 @@ import IPBan from './pages/IPBan';
 import RiskCenter from './pages/RiskCenter';
 import {
   API,
+  AUTH_FAILURE_EVENT,
   AuthRedirect,
   PrivateRoute,
   AdminRoute,
   RootRoute,
   setUserData,
   switchFrontendTheme,
+  updateAPI,
 } from './helpers';
 import RegisterForm from './components/auth/RegisterForm';
 import LoginForm from './components/auth/LoginForm';
+import LoginFailed from './components/auth/LoginFailed';
 import NotFound from './pages/NotFound';
 import Forbidden from './pages/Forbidden';
 import SystemInfo from './pages/SystemInfo';
@@ -209,6 +212,30 @@ function App() {
     };
   }, [userDispatch, userState?.user?.id]);
 
+  useEffect(() => {
+    const handleAuthFailure = (event) => {
+      const detail = event?.detail;
+      if (!detail) return;
+      event.preventDefault();
+
+      if (detail.variant === 'disabled') {
+        userDispatch({ type: 'logout' });
+        localStorage.removeItem('user');
+        updateAPI();
+        API.get('/api/user/logout', { skipErrorHandler: true }).catch(() => {});
+      }
+
+      if (location.pathname !== '/login-failed') {
+        navigate('/login-failed', { replace: true });
+      }
+    };
+
+    window.addEventListener(AUTH_FAILURE_EVENT, handleAuthFailure);
+    return () => {
+      window.removeEventListener(AUTH_FAILURE_EVENT, handleAuthFailure);
+    };
+  }, [location.pathname, navigate, userDispatch]);
+
   const handleDismissAnnouncement = async () => {
     setShowUpdateAnnouncement(false);
     try {
@@ -369,6 +396,14 @@ function App() {
                 <AuthRedirect>
                   <LoginForm />
                 </AuthRedirect>
+              </Suspense>
+            }
+          />
+          <Route
+            path='/login-failed'
+            element={
+              <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+                <LoginFailed />
               </Suspense>
             }
           />

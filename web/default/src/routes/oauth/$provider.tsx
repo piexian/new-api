@@ -36,10 +36,16 @@ import {
 import { OAuthCallbackScreen } from '@/features/auth/components/oauth-callback-screen'
 import { OAUTH_BIND_STORAGE_KEY } from '@/features/auth/constants'
 import { api, getSelf } from '@/lib/api'
+import {
+  clearAuthFailure,
+  extractBlockingAuthFailure,
+  openAuthFailurePage,
+} from '@/lib/auth-failure'
 import { useAuthStore, type AuthUser } from '@/stores/auth-store'
 
 type OAuthRequestConfig = AxiosRequestConfig & {
   skipBusinessError?: boolean
+  skipErrorHandler?: boolean
 }
 
 function OAuthCallback() {
@@ -95,18 +101,24 @@ function OAuthCallback() {
       }
 
       const isSteam = provider?.toLowerCase() === 'steam'
-      // 授权被拒绝等错误回调没有 code，转发给后端生成友好提示
-      if (!isSteam && !search?.code && !search?.error) {
-        toast.error(i18next.t('Missing code'))
-        safeNavigate('/sign-in')
-        return
-      }
       const isBindingFlow =
         typeof window !== 'undefined' ? Boolean(window.opener) : mode === 'bind'
       if (isBindingFlow && mode !== 'bind') {
         setMode('bind')
       } else if (!isBindingFlow && mode !== 'login') {
         setMode('login')
+      }
+      const currentMode: 'login' | 'bind' = isBindingFlow ? 'bind' : 'login'
+      // 授权被拒绝等错误回调没有 code，转发给后端生成友好提示
+      if (!isSteam && !search?.code && !search?.error) {
+        openAuthFailurePage({
+          variant: 'failed',
+          code: 'oauth_authorization_failed',
+          message: i18next.t('Missing code'),
+          method: provider,
+          mode: currentMode,
+        })
+        return
       }
       const notifyBindingResult = (status: 'success' | 'error') => {
         if (typeof window === 'undefined') return
@@ -162,23 +174,40 @@ function OAuthCallback() {
       }
 
       const redirectAfterLogin = (target?: string) => {
+        clearAuthFailure()
         const to = target || search?.redirect || '/dashboard'
         safeNavigate(to)
         toast.success(i18next.t('Signed in successfully!'))
       }
 
-      const handleBindingFailure = (message: string) => {
+      const handleBindingFailure = (source: unknown) => {
         notifyBindingResult('error')
-        toast.error(message)
+        const failure = extractBlockingAuthFailure(source, {
+          method: provider,
+          mode: 'bind',
+          forcePage: true,
+          fallbackMessage: i18next.t('OAuth failed'),
+        })
+        if (failure) {
+          openAuthFailurePage(failure)
+        }
       }
 
-      const handleLoginFailure = async (message: string) => {
-        if (await finalizeLogin()) {
+      const handleLoginFailure = async (source: unknown) => {
+        const failure = extractBlockingAuthFailure(source, {
+          method: provider,
+          mode: 'login',
+          forcePage: true,
+          fallbackMessage: i18next.t('OAuth failed'),
+        })
+        // 账号被封禁时直接展示封禁页，不尝试复用旧会话
+        if (failure?.variant !== 'disabled' && (await finalizeLogin())) {
           redirectAfterLogin()
           return
         }
-        toast.error(message)
-        safeNavigate('/sign-in')
+        if (failure) {
+          openAuthFailurePage(failure)
+        }
       }
 
       try {
@@ -192,7 +221,7 @@ function OAuthCallback() {
           return
         }
         const config: OAuthRequestConfig = isSteam
-          ? { skipBusinessError: true }
+          ? { skipBusinessError: true, skipErrorHandler: true }
           : {
               params: {
                 code: search.code,
@@ -201,6 +230,7 @@ function OAuthCallback() {
                 error_description: search.error_description,
               },
               skipBusinessError: true,
+              skipErrorHandler: true,
             }
         // Steam uses OpenID 2.0: forward the full openid.* query string verbatim so the
         // backend ExchangeToken can verify the assertion (there is no authorization code).
@@ -215,6 +245,7 @@ function OAuthCallback() {
           const loginUser = (res.data?.data ?? null) as AuthUser | null
           // Check if this is a bind operation
           if (message === 'bind') {
+            clearAuthFailure()
             toast.success(i18next.t('Binding successful!'))
             notifyBindingResult('success')
             if (isBindingFlow) {
@@ -242,8 +273,7 @@ function OAuthCallback() {
             redirectAfterLogin()
             return
           }
-          toast.error(res?.data?.message || i18next.t('OAuth failed'))
-          safeNavigate('/sign-in')
+          await handleLoginFailure(res?.data)
           return
         }
         if (
@@ -267,25 +297,17 @@ function OAuthCallback() {
           }
         }
         if (isBindingFlow) {
-          handleBindingFailure(message)
+          handleBindingFailure(res?.data)
         } else {
-          await handleLoginFailure(message)
+          await handleLoginFailure(res?.data)
         }
         return
       } catch (error) {
-        const message = ((error &&
-          typeof error === 'object' &&
-          'response' in error &&
-          (error as { response?: { data?: { message?: string } } }).response
-            ?.data?.message) ??
-          (error instanceof Error ? error.message : undefined) ??
-          'OAuth failed') as string
-
         if (isBindingFlow) {
-          handleBindingFailure(message)
+          handleBindingFailure(error)
           return
         }
-        await handleLoginFailure(message)
+        await handleLoginFailure(error)
         return
       }
     })()

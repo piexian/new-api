@@ -17,13 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2 } from 'lucide-react'
+import { AlertCircle, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -56,6 +57,12 @@ import {
   cleanBackupCode,
 } from '@/features/auth/lib/validation'
 import type { User } from '@/features/users/types'
+import {
+  clearAuthFailure,
+  extractBlockingAuthFailure,
+  extractErrorMessage,
+  openAuthFailurePage,
+} from '@/lib/auth-failure'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -65,6 +72,7 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
   const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(false)
   const [useBackupCode, setUseBackupCode] = useState(false)
+  const [formError, setFormError] = useState('')
 
   const { auth } = useAuthStore()
   const { redirectToLogin } = useAuthRedirect()
@@ -77,15 +85,16 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
   const otp = form.watch('otp')
 
   async function onSubmit(data: z.infer<typeof otpFormSchema>) {
+    setFormError('')
     // Validate based on mode
     if (useBackupCode) {
       if (!isValidBackupCode(data.otp)) {
-        toast.error(t('Backup code must be in format XXXX-XXXX'))
+        setFormError(t('Backup code must be in format XXXX-XXXX'))
         return
       }
     } else {
       if (!isValidOTP(data.otp)) {
-        toast.error(t('Verification code must be 6 digits'))
+        setFormError(t('Verification code must be 6 digits'))
         return
       }
     }
@@ -97,16 +106,23 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
       const res = await login2fa({ code })
 
       if (!res.success) {
-        toast.error(res.message || t('Invalid code'))
+        const blocking = extractBlockingAuthFailure(res, { method: '2fa' })
+        if (blocking) {
+          openAuthFailurePage(blocking)
+          return
+        }
+        setFormError(extractErrorMessage(res, t('Invalid code')))
         return
       }
 
       // Handle user data from 2FA login response
       const userData = res.data
       if (!userData) {
-        throw new Error('No user data received from login')
+        setFormError(t('Verification failed'))
+        return
       }
 
+      clearAuthFailure()
       // Update auth store
       auth.setUser(userData as User)
 
@@ -118,11 +134,12 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
       toast.success(t('Signed in'))
       redirectToLogin() // This will redirect to dashboard via the redirect logic
     } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('2FA verification error:', error)
-      const errorMessage =
-        error instanceof Error ? error.message : t('Verification failed')
-      toast.error(errorMessage)
+      const blocking = extractBlockingAuthFailure(error, { method: '2fa' })
+      if (blocking) {
+        openAuthFailurePage(blocking)
+        return
+      }
+      setFormError(extractErrorMessage(error, t('Verification failed')))
     } finally {
       setIsLoading(false)
     }
@@ -130,6 +147,7 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
 
   function handleToggleMode() {
     setUseBackupCode(!useBackupCode)
+    setFormError('')
     form.setValue('otp', '')
   }
 
@@ -148,6 +166,13 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
         className={cn('grid gap-4', className)}
         {...props}
       >
+        {formError && (
+          <Alert variant='destructive'>
+            <AlertCircle />
+            <AlertTitle>{t('Verification failed')}</AlertTitle>
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        )}
         <FormField
           control={form.control}
           name='otp'

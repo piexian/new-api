@@ -80,6 +80,14 @@ func disabledUserMessage(c *gin.Context, user *model.User) string {
 	return i18n.T(c, i18n.MsgUserDisabled)
 }
 
+func apiLoginErrorI18n(c *gin.Context, code string, key string, args ...map[string]any) {
+	c.JSON(http.StatusOK, gin.H{
+		"success": false,
+		"code":    code,
+		"message": i18n.T(c, key, args...),
+	})
+}
+
 func apiDisabledUser(c *gin.Context, user *model.User) {
 	reason := ""
 	userId := 0
@@ -93,6 +101,7 @@ func apiDisabledUser(c *gin.Context, user *model.User) {
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": false,
+		"code":    "user_disabled",
 		"message": disabledUserMessage(c, user),
 		"data": gin.H{
 			"error_type":     "user_disabled",
@@ -188,7 +197,7 @@ func blockLoginForMissingUserAgent(c *gin.Context, user *model.User) bool {
 		middleware.MarkLoginAuditTarget(c, user.Id, user.Username)
 	}
 	middleware.MarkLoginAuditBlocked(c, model.LoginAuditStagePrecheck, model.LoginAuditReasonUserAgentMissing)
-	common.ApiErrorI18n(c, i18n.MsgAuthBrowserEnvironmentInvalid)
+	apiLoginErrorI18n(c, "browser_env_invalid", i18n.MsgAuthBrowserEnvironmentInvalid)
 	return true
 }
 
@@ -199,7 +208,7 @@ func rejectOAuthEmailRepair(c *gin.Context, user *model.User) bool {
 	// 账号能通过凭证校验但被注册方式门槛挡住，属于 blocked 而不是撞库失败。
 	middleware.MarkLoginAuditTarget(c, user.Id, user.Username)
 	middleware.MarkLoginAuditBlocked(c, model.LoginAuditStageCredentials, model.LoginAuditReasonEmailRepairRequired)
-	common.ApiErrorI18n(c, i18n.MsgAuthOAuthEmailRepair)
+	apiLoginErrorI18n(c, "oauth_email_repair_required", i18n.MsgAuthOAuthEmailRepair)
 	return true
 }
 
@@ -209,7 +218,7 @@ func Login(c *gin.Context) {
 	}
 	if !common.PasswordLoginEnabled {
 		middleware.MarkLoginAuditBlocked(c, model.LoginAuditStagePrecheck, model.LoginAuditReasonPasswordLoginDisabled)
-		common.ApiErrorI18n(c, i18n.MsgUserPasswordLoginDisabled)
+		apiLoginErrorI18n(c, "password_login_disabled", i18n.MsgUserPasswordLoginDisabled)
 		return
 	}
 	var loginRequest LoginRequest
