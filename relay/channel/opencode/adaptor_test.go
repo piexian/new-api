@@ -56,10 +56,10 @@ func TestGetRequestURLSwitchesOpenCodeEndpointsByRelayFormat(t *testing.T) {
 			baseURL:     channelconstant.OpenCodeZenBaseURLAlias,
 			relayFormat: types.RelayFormatGemini,
 			relayMode:   relayconstant.RelayModeGemini,
-			requestPath: "/v1/models/gemini-3-flash:streamGenerateContent",
-			model:       "gemini-3-flash",
+			requestPath: "/v1/models/gemini-3.5-flash:streamGenerateContent",
+			model:       "gemini-3.5-flash",
 			isStream:    true,
-			want:        "https://opencode.ai/inference/google/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+			want:        "https://opencode.ai/inference/google/v1beta/models/gemini-3.5-flash:streamGenerateContent?alt=sse",
 		},
 		{
 			name:        "go openai chat",
@@ -128,7 +128,7 @@ func TestGetRequestURLRejectsUnsupportedGoProtocols(t *testing.T) {
 			name:        "gemini",
 			relayFormat: types.RelayFormatGemini,
 			relayMode:   relayconstant.RelayModeGemini,
-			requestPath: "/v1/models/gemini-3-flash:generateContent",
+			requestPath: "/v1/models/gemini-3.5-flash:generateContent",
 		},
 	}
 
@@ -180,7 +180,7 @@ func TestNormalizeRootAndModelSources(t *testing.T) {
 		"https://opencode.ai/inference/go/openai/v1/responses",
 		"https://opencode.ai/inference/go/anthropic/v1/messages",
 		"https://opencode.ai/inference/go/google/v1beta",
-		"https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon-contributor",
+		"https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon",
 	} {
 		require.Equal(t, "https://opencode.ai/inference/go", NormalizeRoot(endpoint), endpoint)
 	}
@@ -203,8 +203,8 @@ func TestParseModelsResponse(t *testing.T) {
 	t.Parallel()
 
 	body := []byte(`{
-		"data": [{"id": "gpt-5.5"}, {"id": "models/gemini-3-flash"}],
-		"models": [{"name": "claude-sonnet-4-6"}, {"model": "glm-5.1"}]
+		"data": [{"id": "gpt-5.5"}, {"id": "models/gemini-3.5-flash"}],
+		"models": [{"name": "claude-sonnet-4-6"}, {"model": "glm-5.3"}]
 	}`)
 
 	models, err := ParseModelsResponse(body)
@@ -212,9 +212,9 @@ func TestParseModelsResponse(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{
 		"gpt-5.5",
-		"gemini-3-flash",
+		"gemini-3.5-flash",
 		"claude-sonnet-4-6",
-		"glm-5.1",
+		"glm-5.3",
 	}, models)
 }
 
@@ -271,9 +271,9 @@ func TestGetRequestURLRoutesKnownModelsByBase(t *testing.T) {
 			mode:    requestModeResponses,
 		},
 		{
-			name:    "go responses Grok 4.5",
+			name:    "go responses Grok 4.7",
 			baseURL: channelconstant.OpenCodeGoBaseURLAlias,
-			model:   "grok-4.6",
+			model:   "grok-4.7",
 			want:    "https://opencode.ai/inference/go/openai/v1/responses",
 			mode:    requestModeResponses,
 		},
@@ -285,10 +285,10 @@ func TestGetRequestURLRoutesKnownModelsByBase(t *testing.T) {
 			mode:    requestModeOpenAI,
 		},
 		{
-			name:    "go Gemini Argon Contributor",
+			name:    "go Gemini Argon",
 			baseURL: channelconstant.OpenCodeGoBaseURLAlias,
-			model:   "gemini-4-argon-contributor",
-			want:    "https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon-contributor:generateContent",
+			model:   "gemini-4-argon",
+			want:    "https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon:generateContent",
 			mode:    requestModeGemini,
 		},
 	}
@@ -331,7 +331,7 @@ func TestGetRequestURLKeepsFlatRoutesForLegacyGoBase(t *testing.T) {
 		{"kimi-k3", "https://opencode.ai/zen/go/v1/chat/completions"},
 		{"grok-4.7", "https://opencode.ai/zen/go/v1/responses"},
 		{"minimax-m3", "https://opencode.ai/zen/go/v1/messages"},
-		{"gemini-4-argon-contributor", "https://opencode.ai/zen/go/v1/models/gemini-4-argon-contributor:generateContent"},
+		{"gemini-4-argon", "https://opencode.ai/zen/go/v1/models/gemini-4-argon:generateContent"},
 	}
 
 	for _, tt := range tests {
@@ -371,10 +371,10 @@ func TestOpenCodeNewModelRoutes(t *testing.T) {
 		{channelconstant.OpenCodeZenBaseURLAlias, []string{"gpt-6-astra", "gpt-6-sol", "grok-4.7", "muse-spark-1.3"}, requestModeResponses, "/openai/v1/responses"},
 		{channelconstant.OpenCodeZenBaseURLAlias, []string{"claude-fable-5-1", "claude-opus-5-5", "qwen3.8-flash"}, requestModeClaude, "/anthropic/v1/messages?beta=true"},
 		{channelconstant.OpenCodeZenBaseURLAlias, []string{"gemini-3.8-flash"}, requestModeGemini, "/google/v1beta/models/gemini-3.8-flash:generateContent"},
-		{channelconstant.OpenCodeZenBaseURLAlias, []string{"deepseek-v4.1-flash-free", "deepseek-v4.1-flash", "glm-5.3-flash", "glm-5.3", "mistral-large-4", "cat-jam-free", "space-bunny-free"}, requestModeOpenAI, "/openai/v1/chat/completions"},
-		{channelconstant.OpenCodeGoBaseURLAlias, []string{"grok-4.7", "grok-4.6", "muse-spark-1.3-contributor", "muse-spark-1.2-contributor"}, requestModeResponses, "/openai/v1/responses"},
+		{channelconstant.OpenCodeZenBaseURLAlias, []string{"deepseek-v4.1-flash-free", "deepseek-v4.1-flash", "glm-5.3-flash", "glm-5.3", "mistral-large-4", "iceman-free", "seaglass-alpha-free"}, requestModeOpenAI, "/openai/v1/chat/completions"},
+		{channelconstant.OpenCodeGoBaseURLAlias, []string{"grok-4.7", "gpt-5.6-luna", "muse-spark-1.3-contributor", "muse-spark-1.2-contributor"}, requestModeResponses, "/openai/v1/responses"},
 		{channelconstant.OpenCodeGoBaseURLAlias, []string{"qwen3.8-flash"}, requestModeClaude, "/anthropic/v1/messages"},
-		{channelconstant.OpenCodeGoBaseURLAlias, []string{"glm-5.3-flash", "longcat-2.0", "deepseek-v4.1-flash", "mimo-v2.6-flash", "mimo-v2.6-pro", "hy4-preview", "space-bunny", "step-5-preview", "beam-free", "minimax-m3.1-flash-free"}, requestModeOpenAI, "/openai/v1/chat/completions"},
+		{channelconstant.OpenCodeGoBaseURLAlias, []string{"glm-5.3-flash", "longcat-2.5", "deepseek-v4.1-flash", "mimo-v2.6-flash", "mimo-v2.6-pro", "hy4-preview", "hungerg-free", "step-5-preview", "beam-free", "minimax-m3.1-flash"}, requestModeOpenAI, "/openai/v1/chat/completions"},
 	} {
 		for _, model := range group.models {
 			for _, incoming := range []struct {
@@ -468,9 +468,9 @@ func TestOpenCodeModelRoutingConvertsOpenAIChatRequests(t *testing.T) {
 			format:   types.RelayFormatGemini,
 		},
 		{
-			name:     "chat to Space Bunny Free",
+			name:     "chat to GLM 5.3",
 			baseURL:  channelconstant.OpenCodeZenBaseURLAlias,
-			model:    "space-bunny-free",
+			model:    "glm-5.3",
 			wantType: &dto.GeneralOpenAIRequest{},
 			format:   types.RelayFormatOpenAI,
 		},
@@ -517,14 +517,14 @@ func TestOpenCodeModelRoutingConvertsResponsesToChat(t *testing.T) {
 		ChannelMeta: &relaycommon.ChannelMeta{
 			ChannelBaseUrl:    channelconstant.OpenCodeZenBaseURLAlias,
 			ChannelType:       channelconstant.ChannelTypeOpenCode,
-			UpstreamModelName: "kimi-k2.6",
+			UpstreamModelName: "kimi-k2.7-code",
 		},
 	}
 	adaptor := &Adaptor{}
 	adaptor.Init(info)
 
 	converted, err := adaptor.ConvertOpenAIResponsesRequest(c, info, dto.OpenAIResponsesRequest{
-		Model: "kimi-k2.6",
+		Model: "kimi-k2.7-code",
 		Input: []byte(`[{"role":"user","content":"hi"}]`),
 	})
 
@@ -640,7 +640,7 @@ func TestKnownOpenCodeModelsOverridePassThrough(t *testing.T) {
 		converted                  any
 	}{
 		{"zen claude", channelconstant.OpenCodeZenBaseURLAlias, "claude-opus-5-5", "/anthropic/v1/messages?beta=true", types.RelayFormatOpenAI, requestModeClaude, types.RelayFormatClaude, &dto.ClaudeRequest{}},
-		{"zen chat", channelconstant.OpenCodeZenBaseURLAlias, "space-bunny-free", "/openai/v1/chat/completions", types.RelayFormatOpenAIResponses, requestModeOpenAI, types.RelayFormatOpenAI, &dto.GeneralOpenAIRequest{}},
+		{"zen chat", channelconstant.OpenCodeZenBaseURLAlias, "glm-5.3", "/openai/v1/chat/completions", types.RelayFormatOpenAIResponses, requestModeOpenAI, types.RelayFormatOpenAI, &dto.GeneralOpenAIRequest{}},
 		{"go responses", channelconstant.OpenCodeGoBaseURLAlias, "grok-4.7", "/openai/v1/responses", types.RelayFormatOpenAI, requestModeResponses, types.RelayFormatOpenAIResponses, &dto.OpenAIResponsesRequest{}},
 		{"go claude", channelconstant.OpenCodeGoBaseURLAlias, "qwen3.8-flash", "/anthropic/v1/messages", types.RelayFormatOpenAIResponses, requestModeClaude, types.RelayFormatClaude, &dto.ClaudeRequest{}},
 		{"go Chat-only Space Bunny", channelconstant.OpenCodeGoBaseURLAlias, "space-bunny-free", "/openai/v1/chat/completions", types.RelayFormatOpenAIResponses, requestModeOpenAI, types.RelayFormatOpenAI, &dto.GeneralOpenAIRequest{}},
@@ -734,52 +734,41 @@ func TestOpenCodeModelInventoriesMatchCurrentRoutes(t *testing.T) {
 	require.Equal(t, []string{
 		"glm-5.3-flash",
 		"glm-5.3",
-		"glm-5.2",
-		"glm-5.1",
 		"kimi-k3",
 		"kimi-k2.7-code",
-		"kimi-k2.6",
-		"longcat-2.0",
-		"longcat-2.5-preview-free",
 		"deepseek-v4.1-flash",
 		"deepseek-v4-pro",
 		"mimo-v2.6-flash",
 		"mimo-v2.6-pro",
-		"mimo-v2.5",
-		"mimo-v2.5-pro",
-		"step-5-preview-free",
 		"step-5-preview",
 		"beam-free",
-		"minimax-m3.1-flash-free",
 		"hy4-preview",
 		"hy3",
-		"cat-jam-free",
-		"omen-alpha",
-		"space-bunny",
-		"kimi-k3.1-pro",
 		"hy4",
 		"minimax-m3.1-flash",
-		"longcat-2.5-free",
 		"iceman-contributor-free",
+		"kimi-k3.1-pro",
+		"hungerg-free",
+		"longcat-2.5",
+		"hy4-flash-free",
 	}, channelconstant.OpenCodeGoChatModels)
-	require.Contains(t, channelconstant.OpenCodeGoChatRouteOnlyModels, "space-bunny-free")
-	require.Contains(t, channelconstant.OpenCodeGoChatRouteOnlyModels, "hy4-flash-free")
+	require.Equal(t, []string{"space-bunny-free"}, channelconstant.OpenCodeGoChatRouteOnlyModels)
 	require.NotContains(t, StaticModelListForBase(channelconstant.OpenCodeGoBaseURLAlias), "space-bunny-free")
 	require.Contains(t, channelconstant.OpenCodeGoClaudeModels, "minimax-m3")
 	require.Contains(t, channelconstant.OpenCodeZenResponsesModels, "gpt-5.6-sol")
 	require.Contains(t, channelconstant.OpenCodeZenResponsesModels, "gpt-5.6-terra")
 	require.Contains(t, channelconstant.OpenCodeZenResponsesModels, "gpt-5.6-luna")
 	require.Contains(t, channelconstant.OpenCodeZenClaudeModels, "claude-sonnet-5")
-	require.Contains(t, channelconstant.OpenCodeZenChatModels, "glm-5.2")
+	require.Contains(t, channelconstant.OpenCodeZenChatModels, "glm-5.3")
 	require.Contains(t, channelconstant.OpenCodeZenChatModels, "kimi-k2.7-code")
 	require.Contains(t, channelconstant.OpenCodeZenChatModels, "mistral-large-4")
-	require.Contains(t, channelconstant.OpenCodeZenChatModels, "cat-jam-free")
+	require.Contains(t, channelconstant.OpenCodeZenChatModels, "big-pickle")
 	require.Contains(t, channelconstant.OpenCodeZenGeminiModels, "gemini-4-argon")
-	require.Contains(t, channelconstant.OpenCodeGoGeminiModels, "gemini-4-argon-contributor")
+	require.Contains(t, channelconstant.OpenCodeGoGeminiModels, "gemini-4-argon")
 	require.Contains(t, channelconstant.OpenCodeZenResponsesModels, "grok-4.5")
 	require.Contains(t, channelconstant.OpenCodeGoResponsesModels, "gpt-5.6-luna")
-	require.Contains(t, channelconstant.OpenCodeGoChatModels, "cat-jam-free")
-	require.Contains(t, channelconstant.OpenCodeGoChatModels, "space-bunny")
+	require.Contains(t, channelconstant.OpenCodeGoChatModels, "longcat-2.5")
+	require.Contains(t, channelconstant.OpenCodeGoChatModels, "hy4-flash-free")
 	require.NotContains(t, channelconstant.OpenCodeZenClaudeModels, "claude-opus-4-1")
 }
 

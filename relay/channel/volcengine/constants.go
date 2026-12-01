@@ -1,37 +1,46 @@
 package volcengine
 
+// ModelList 对齐方舟"模型列表"（https://www.volcengine.com/docs/82379/1330310）当前在售模型。
 var ModelList = []string{
+	// 豆包 Agent/Coding Plan 默认模型
 	"ark-code-latest",
-	"Doubao-pro-128k",
-	"Doubao-pro-32k",
-	"Doubao-pro-4k",
-	"Doubao-lite-128k",
-	"Doubao-lite-32k",
-	"Doubao-lite-4k",
-	"Doubao-embedding",
-	"doubao-embedding-text-240715",
-	"doubao-embedding-vision-251215",
-	"doubao-seedream-4-0-250828",
-	"doubao-seedream-5-0-260128",
-	"seedream-4-0-250828",
-	"doubao-seededit-3-0-i2i-250628",
-	"doubao-seed3d-1-0-250928",
+	// 文本生成
+	"doubao-seed-evolving",
+	"doubao-seed-2-1-pro-260915",
+	"doubao-seed-2-1-lite-260915",
+	"doubao-seed-2-1-turbo-260628",
+	"doubao-seed-2-1-pro-260628",
+	"doubao-seed-2-0-lite-260428",
+	"doubao-seed-2-0-mini-260428",
+	"doubao-seed-2-0-pro-260215", // 2027-01-22 下线
+	"doubao-seed-character-260628",
+	"doubao-seed-character-251128",
+	"doubao-seed-translation-250915",
+	"glm-5-3-flash-260828",
+	"glm-5-2-260617",
+	"kimi-k3-1-pro-261024",
+	"deepseek-v4-1-flash-261017",
+	"deepseek-v4-1-flash-260910",
+	"deepseek-v4-1-flash-economy-261017",
+	"deepseek-v4-pro-ga-260813",
+	"deepseek-v4-flash-ga-260731",
+	// 视频生成
+	"doubao-seedance-2-5-260628",
+	"doubao-seedance-2-5-flash-261115",
+	"doubao-seedance-2-0-260128",
+	"doubao-seedance-2-0-fast-260128",
+	"doubao-seedance-2-0-mini-260615",
+	// 图片生成
+	"doubao-seedream-5-5-261028",
+	"doubao-seedream-5-0-pro-260628",
+	"doubao-seedream-5-0-flash-260915",
+	"doubao-seedream-4-0-260415", // 同时支持 doubao-seedream-4-0-20260415
+	// 3D 生成
 	"doubao-seed3d-2-0-260328",
 	"hyper3d-gen2-260112",
 	"hitem3d-2-0-251223",
-	"doubao-seedance-1-0-lite-t2v-250428",
-	"doubao-seedance-1-0-lite-i2v-250428",
-	"doubao-seedance-1-0-pro-250528",
-	"doubao-seedance-1-0-pro-fast-251015",
-	"doubao-seedance-1-5-pro-251215",
-	"doubao-seedance-2-0-260128",
-	"doubao-seedance-2-0-fast-260128",
-	"seedance-1-0-pro-250528",
-	"wan2-1-14b-t2v-250225",
-	"wan2-1-14b-i2v-250225",
-	"wan2-1-14b-flf2v-250417",
-	"doubao-seed-1-6-thinking-250715",
-	"seed-1-6-thinking-250715",
+	// 向量化
+	"doubao-embedding-vision-251215",
 }
 
 var ChannelName = "volcengine"

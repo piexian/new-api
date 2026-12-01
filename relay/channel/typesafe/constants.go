@@ -4,6 +4,7 @@ package typesafe
 var ModelList = []string{
 	"jev-latest",
 	"jev-preview",
+	"jev-1.14.0",
 	"jev-1.13.0",
 }
 

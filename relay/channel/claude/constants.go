@@ -1,21 +1,9 @@
 package claude
 
 var ModelList = []string{
-	"claude-3-sonnet-20240229",
-	"claude-3-opus-20240229",
-	"claude-3-haiku-20240307",
-	"claude-3-5-haiku-20241022",
 	"claude-haiku-4-5-20251001",
-	"claude-3-5-sonnet-20240620",
-	"claude-3-5-sonnet-20241022",
-	"claude-3-7-sonnet-20250219",
-	"claude-3-7-sonnet-20250219-thinking",
-	"claude-sonnet-4-20250514",
-	"claude-sonnet-4-20250514-thinking",
-	"claude-opus-4-20250514",
-	"claude-opus-4-20250514-thinking",
-	"claude-opus-4-1-20250805",
-	"claude-opus-4-1-20250805-thinking",
+	// 4.5 代仍可调用:claude-sonnet-4-5-20250929 已公告 2026-11-30 下线,
+	// claude-opus-4-5-20251101 已公告 2027-01-22 下线。
 	"claude-sonnet-4-5-20250929",
 	"claude-sonnet-4-5-20250929-thinking",
 	"claude-opus-4-5-20251101",
@@ -42,7 +30,7 @@ var ModelList = []string{
 	"claude-opus-4-8-thinking",
 	// 5.x/5.5 代(2026-09~11 发布):thinking 恒为 adaptive,-max/-xhigh/-high/-medium/-low
 	// 为 host 侧 effort 别名(映射 output_config.effort),与 4-7/4-8 惯例一致。
-	// claude-sonnet-4-5 官方 EOL 2026-11-30;claude-mythos-preview 未接入。
+	// claude-mythos-preview 为受限访问且已 deprecated,未接入。
 	"claude-opus-5-5",
 	"claude-opus-5-5-max",
 	"claude-opus-5-5-xhigh",

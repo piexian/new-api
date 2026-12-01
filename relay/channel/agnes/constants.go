@@ -8,12 +8,16 @@ const (
 	ModelText25Pro      = "agnes-2.5-pro"
 	ModelText25ProAlpha = "agnes-2.5-pro-alpha"
 	ModelText25ProBeta  = "agnes-2.5-pro-beta"
+	ModelText25ProTheta = "agnes-2.5-pro-theta"
 	ModelText30Flash    = "agnes-3.0-flash"
+	ModelText30Pro      = "agnes-3.0-pro"
+	ModelTextSys1       = "agnes-sys1-1.0"
 	ModelImage20Flash   = "agnes-image-2.0-flash"
 	ModelImage21Flash   = "agnes-image-2.1-flash"
 	ModelImage25Flash   = "agnes-image-2.5-flash"
 	ModelVideoV20       = "agnes-video-v2.0"
 	ModelVideo25Flash   = "agnes-video-2.5-flash"
+	ModelVideo25        = "agnes-video-2.5"
 )
 
 var ModelList = []string{
@@ -23,12 +27,16 @@ var ModelList = []string{
 	ModelText25Pro,
 	ModelText25ProAlpha,
 	ModelText25ProBeta,
+	ModelText25ProTheta,
 	ModelText30Flash,
+	ModelText30Pro,
+	ModelTextSys1,
 	ModelImage20Flash,
 	ModelImage21Flash,
 	ModelImage25Flash,
 	ModelVideoV20,
 	ModelVideo25Flash,
+	ModelVideo25,
 }
 
 // maxOutputTokensByModel 官方文档标注的各文本模型最大输出 token 数。

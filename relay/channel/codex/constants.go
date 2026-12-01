@@ -5,11 +5,15 @@ import (
 	"github.com/samber/lo"
 )
 
+// baseModelList 对齐 Codex 文档当前可用模型, 仍在服务的旧模型保留并标注状态。
 var baseModelList = []string{
-	"gpt-5", "gpt-5-codex", "gpt-5-codex-mini",
-	"gpt-5.1", "gpt-5.1-codex", "gpt-5.1-codex-max", "gpt-5.1-codex-mini",
-	"gpt-5.2", "gpt-5.2-codex", "gpt-5.3-codex", "gpt-5.3-codex-spark",
-	"gpt-5.4", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
+	"gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.1-terra",
+	"gpt-6-astra", "gpt-6-sol", "gpt-6-luna",
+	"gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
+	"gpt-5.3-codex", // 已弃用
+	"gpt-5.2",       // Codex 已弃用
+	"gpt-5.1",       // 已弃用
+	"gpt-5",         // 已弃用
 }
 
 var ModelList = withCompactModelSuffix(baseModelList)

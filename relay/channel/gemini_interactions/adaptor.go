@@ -33,6 +33,9 @@ const ChannelName = "Gemini Interactions"
 // ModelList Interactions 专属模型
 var ModelList = []string{
 	"gemini-4-argon",
+	"gemini-4-carbon",
+	"gemini-4-hydrogen",
+	"gemini-4-neon",
 	"gemini-3.8-flash",
 	"gemini-3.7-flash",
 	"gemini-3.6-flash",
@@ -44,16 +47,13 @@ var ModelList = []string{
 	"gemini-2.5-pro",
 	"gemini-2.5-flash",
 	"gemini-2.5-flash-lite",
-	"deep-research-pro-preview-12-2025",
 	"deep-research-preview-04-2026",
 	"deep-research-max-preview-04-2026",
-	"antigravity-preview-05-2026",
 	"antigravity-preview-09-2026",
-	"gemma-4-31b-it",
 	"gemma-4-26b-a4b-it",
 	// embedding 不在 Interactions 协议内,仍走原生 embedContent 老路径
 	"gemini-embedding-001",
-	"gemini-embedding-2-preview",
+	"gemini-embedding-2",
 }
 
 type Adaptor struct {

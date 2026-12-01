@@ -2,17 +2,23 @@ package groq
 
 // ModelList 为渠道"填入所有模型"按钮的预置清单, 来源 console.groq.com/docs/models
 var ModelList = []string{
-	"llama-3.1-8b-instant",
-	"llama-3.3-70b-versatile",
+	// Production models（console.groq.com/docs/models）
 	"openai/gpt-oss-120b",
 	"openai/gpt-oss-20b",
-	"groq/compound",
-	"groq/compound-mini",
-	"qwen/qwen3.6-27b",
-	"qwen/qwen3.8-27b",
 	"whisper-large-v3",
 	"whisper-large-v3-turbo",
-	"playai-tts",
+	// 官方标注 Enterprise 专供：免费/开发者计划已于 2026-08-16 下线
+	"llama-3.1-8b-instant",
+	"llama-3.3-70b-versatile",
+	// Preview models
+	"canopylabs/orpheus-arabic-saudi",
+	"canopylabs/orpheus-v1-english",
+	"meta-llama/llama-prompt-guard-2-22m",
+	"meta-llama/llama-prompt-guard-2-86m",
+	"meta-models/muse-spark-open",
+	"minimaxai/minimax-m2.7",
+	"openai/gpt-oss-safeguard-20b",
+	"qwen/qwen3.8-27b",
 }
 
 var ChannelName = "groq"

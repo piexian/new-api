@@ -18,6 +18,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	dto "github.com/QuantumNous/new-api/dto"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
@@ -43,6 +44,7 @@ type testResult struct {
 	localErr      error
 	newAPIError   *types.NewAPIError
 	upstreamModel string
+	skipped       bool
 }
 
 func normalizeChannelTestEndpoint(channel *model.Channel, modelName, endpointType string) string {
@@ -97,7 +99,36 @@ func normalizeChannelTestEndpoint(channel *model.Channel, modelName, endpointTyp
 	if channel != nil && (channel.Type == constant.ChannelTypeGemini || channel.Type == constant.ChannelTypeGeminiInteractions) && strings.HasPrefix(modelName, "gemini-decision") {
 		return string(constant.EndpointTypeGeminiDecisions)
 	}
-	return normalized
+	// 原生协议渠道的媒体端点不是 OpenAI 形状，按模型族改端点会落到适配器不支持的分支
+	if channel != nil && relaycommon.NativeChannelProtocol(channel.Type, channel.GetBaseURL(), channel.GetSetting()) != "" {
+		return ""
+	}
+	if inferred := inferMediaTestEndpoint(modelName); inferred != "" {
+		return inferred
+	}
+	return ""
+}
+
+// inferMediaTestEndpoint 按模型族推断媒体端点，供只配置了媒体模型的渠道自动测试使用。
+func inferMediaTestEndpoint(modelName string) string {
+	name := strings.ToLower(strings.TrimSpace(modelName))
+	switch {
+	case name == "":
+		return ""
+	case strings.Contains(name, "rerank"):
+		return string(constant.EndpointTypeJinaRerank)
+	case strings.Contains(name, "embedding"), strings.Contains(name, "bge-"), strings.Contains(name, "embed"):
+		return string(constant.EndpointTypeEmbeddings)
+	case strings.Contains(name, "whisper"), strings.Contains(name, "transcri"):
+		return string(constant.EndpointTypeAudioTranscription)
+	case strings.Contains(name, "aura-"), strings.Contains(name, "tts"):
+		return string(constant.EndpointTypeAudioSpeech)
+	case strings.Contains(name, "flux"), strings.Contains(name, "image"), strings.Contains(name, "dall-e"),
+		strings.Contains(name, "sdxl"), strings.Contains(name, "stable-diffusion"), strings.Contains(name, "lucid-origin"),
+		strings.Contains(name, "phoenix"):
+		return string(constant.EndpointTypeImageGeneration)
+	}
+	return ""
 }
 
 func channelTestEndpointRelayFormat(endpointType constant.EndpointType) types.RelayFormat {
@@ -174,17 +205,22 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	c, _ := gin.CreateTestContext(w)
 
 	testModel = strings.TrimSpace(testModel)
+	if testModel == "" && channel.TestModel != nil {
+		testModel = strings.TrimSpace(*channel.TestModel)
+	}
 	if testModel == "" {
-		if channel.TestModel != nil && *channel.TestModel != "" {
-			testModel = strings.TrimSpace(*channel.TestModel)
-		} else {
-			models := channel.GetModels()
-			if len(models) > 0 {
-				testModel = strings.TrimSpace(models[0])
-			}
-			if testModel == "" {
-				testModel = "gpt-4o-mini"
-			}
+		models := channel.GetModels()
+		testModel = common.SelectChannelTestModel(models)
+		if testModel == "" && len(models) > 0 {
+			// 渠道只配了媒体模型时保留首个模型，端点由模型族推断
+			testModel = strings.TrimSpace(models[0])
+		}
+	}
+	if testModel == "" {
+		return testResult{
+			context:  c,
+			skipped:  true,
+			localErr: errors.New("channel has no model configured, test skipped"),
 		}
 	}
 
@@ -1221,6 +1257,14 @@ func TestChannel(c *gin.Context) {
 		requestCtx = c.Request.Context()
 	}
 	result := testChannel(requestCtx, channel, testUserID, testModel, endpointType, isStream)
+	if result.skipped {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": i18n.T(c, i18n.MsgChannelNoTestModel),
+			"time":    0.0,
+		})
+		return
+	}
 	if result.localErr != nil {
 		resp := gin.H{
 			"success": false,
@@ -1262,6 +1306,7 @@ type channelTestSummary struct {
 	Failed    int `json:"failed"`
 	Disabled  int `json:"disabled"`
 	Enabled   int `json:"enabled"`
+	Skipped   int `json:"skipped"`
 }
 
 // performChannelTests runs the channel test loop synchronously, honoring ctx
@@ -1295,6 +1340,10 @@ func performChannelTests(ctx context.Context, channels []*model.Channel, testUse
 			break
 		}
 
+		if result.skipped {
+			summary.Skipped++
+			continue
+		}
 		summary.Tested++
 
 		shouldBanChannel := false

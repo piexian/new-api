@@ -30,6 +30,8 @@ var baseModelList = []string{
 	// 订阅附带的语音/图片/音乐模型(经 MCP 工具接口)
 	"speech-2.8-hd",
 	"MiniMax-H3-Image",
+	"MiniMax-H3-Image-Highspeed",
+	// 音乐模型官方 2026-08-20 停止新用户提供,历史付费账号仍可调用
 	"music-3.0",
 }
 

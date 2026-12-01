@@ -27,13 +27,13 @@ const freeChatFixture = "data: {\"id\":\"chat_test\",\"object\":\"chat.completio
 	"data: {\"choices\":[],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":2,\"total_tokens\":7,\"prompt_tokens_details\":{\"cached_tokens\":1}}}\n\n" + "data: [DONE]\n\n"
 
 const freeResponsesFixture = `event: response.created
-data: {"type":"response.created","response":{"id":"resp_test","model":"muse-spark-1.3-contributor-free","created_at":1}}
+data: {"type":"response.created","response":{"id":"resp_test","model":"flint-40b-free","created_at":1}}
 
 event: response.output_text.delta
 data: {"type":"response.output_text.delta","output_index":0,"content_index":0,"item_id":"msg_test","delta":"OK"}
 
 event: response.completed
-data: {"type":"response.completed","response":{"id":"resp_test","object":"response","model":"muse-spark-1.3-contributor-free","status":"completed","created_at":1,"output":[{"id":"msg_test","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK"}]}],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7,"input_tokens_details":{"cached_tokens":1}},"extra":false}}
+data: {"type":"response.completed","response":{"id":"resp_test","object":"response","model":"flint-40b-free","status":"completed","created_at":1,"output":[{"id":"msg_test","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK"}]}],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7,"input_tokens_details":{"cached_tokens":1}},"extra":false}}
 
 `
 
@@ -122,16 +122,16 @@ func TestFreeCompatibilityScope(t *testing.T) {
 		want   bool
 	}{
 		{"mimo-v2.6-flash-free", types.RelayFormatOpenAI, relayconstant.RelayModeUnknown, true},
-		{"muse-spark-1.3-contributor-free", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, true},
+		{"flint-40b-free", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, true},
 		{"big-pickle", types.RelayFormatOpenAI, relayconstant.RelayModeUnknown, true},
 		{"space-bunny-free", types.RelayFormatOpenAI, relayconstant.RelayModeUnknown, false},
 		{"space-bunny-free", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, false},
-		{"mimo-v2.5", types.RelayFormatOpenAI, relayconstant.RelayModeUnknown, false},
+		{"mimo-v2.6-flash", types.RelayFormatOpenAI, relayconstant.RelayModeUnknown, false},
 		{"omen-alpha", types.RelayFormatOpenAI, relayconstant.RelayModeUnknown, false},
 		{"jev-1.13-free", types.RelayFormatTypeSafe, relayconstant.RelayModeTypeSafeNative, false},
 		{"jev-1.13-free", types.RelayFormatOpenAI, relayconstant.RelayModeUnknown, false},
 		{"claude-free", types.RelayFormatClaude, relayconstant.RelayModeClaudeCountTokens, false},
-		{"muse-spark-1.3-contributor-free", types.RelayFormatOpenAIResponsesCompaction, relayconstant.RelayModeResponsesCompact, false},
+		{"flint-40b-free", types.RelayFormatOpenAIResponsesCompaction, relayconstant.RelayModeResponsesCompact, false},
 	} {
 		info := &relaycommon.RelayInfo{RelayFormat: tc.format, RelayMode: tc.mode, ChannelMeta: &relaycommon.ChannelMeta{ChannelBaseUrl: constant.OpenCodeZenBaseURLAlias, UpstreamModelName: tc.model}}
 		a := &Adaptor{}
@@ -163,7 +163,8 @@ func TestFreeFullAdaptorPaths(t *testing.T) {
 					defer server.Close()
 					model := "mimo-v2.6-flash-free"
 					if upstreamResponses {
-						model = "muse-spark-1.3-contributor-free"
+						// 当前 Zen 清单没有走 Responses 的免费模型，用免费 Chat 模型直接驱动免费层的 Responses 分支。
+						model = "flint-40b-free"
 					}
 					recorder := httptest.NewRecorder()
 					c, _ := gin.CreateTestContext(recorder)
@@ -176,6 +177,9 @@ func TestFreeFullAdaptorPaths(t *testing.T) {
 					}
 					a := &Adaptor{}
 					a.Init(info)
+					if upstreamResponses {
+						a.RequestMode = requestModeResponses
+					}
 					var value any
 					var err error
 					if clientResponses {

@@ -65,8 +65,9 @@ var (
 	}
 )
 
-// StepFunListedModels 上游 GET /v1/models 全量快照（2026-09-19），用于渠道预填。
+// StepFunListedModels 上游 GET /v1/models 全量快照（2026-11-30 实测 38 项），用于渠道预填。
 var StepFunListedModels = []string{
+	"step-5-preview",
 	"step-3.7-flash",
 	"step-3.5-flash",
 	"step-3.5-flash-2603",
@@ -74,8 +75,6 @@ var StepFunListedModels = []string{
 	"step-gui",
 	"step-1o-turbo-vision",
 	"step-1o-audio",
-	"step-2x-large",
-	"step-image-edit-2",
 	"step-audio-2",
 	"step-audio-2-mini",
 	"step-audio-2-think",
@@ -87,11 +86,16 @@ var StepFunListedModels = []string{
 	"stepaudio-2.5-asr-stream",
 	"stepaudio-2.5-realtime",
 	"stepaudio-2-asr-pro",
+	"stepaudio-3-chat",
 	"stepaudio-3-asr-max",
+	"stepaudio-3-gen",
 	"stepaudio-3-chat-preview",
+	"stepaudio-3-music",
 	"stepaudio-3-gen-preview",
+	"stepaudio-3-realtime",
 	"stepaudio-3-music-preview",
 	"stepaudio-3-realtime-preview",
+	"stepaudio-3.0-gen",
 	"stepaudio-3-tts",
 	"step-tts-mini",
 	"step-tts-vivid",
@@ -99,7 +103,6 @@ var StepFunListedModels = []string{
 	"step-asr",
 	"step-asr-1.1",
 	"step-asr-1.1-stream",
-	"step-overture-preview",
 	"dr-search-api",
 	"search-image",
 }

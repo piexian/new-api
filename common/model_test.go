@@ -287,7 +287,7 @@ func TestGetEndpointTypesByChannelTypeForOpenCode(t *testing.T) {
 		},
 		{
 			name:  "gemini model",
-			model: "gemini-3-flash",
+			model: "gemini-4-argon",
 			want:  []constant.EndpointType{constant.EndpointTypeGemini},
 		},
 		{
@@ -297,7 +297,7 @@ func TestGetEndpointTypesByChannelTypeForOpenCode(t *testing.T) {
 		},
 		{
 			name:  "zen chat and go anthropic model",
-			model: "minimax-m2.7",
+			model: "minimax-m3",
 			want: []constant.EndpointType{
 				constant.EndpointTypeAnthropic,
 				constant.EndpointTypeOpenAI,

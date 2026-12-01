@@ -1,51 +1,49 @@
 package gemini
 
+// 官方 2026-11 models / pricing / deprecations 口径:未公布下线日期的模型与
+// 已公告下线但仍可调用的 preview 模型;已 Shut down 项(veo 全系、imagen-4.0-*-001、
+// 各 *-preview 快照、gemma-3 系)已移除。
 var ModelList = []string{
-	// stable version
-	"gemini-2.5-flash", "gemini-2.5-pro",
-	"gemini-2.5-flash-lite",
-	"gemini-3-pro-image", "gemini-3.1-flash-image",
-	// latest version
+	// Gemini 4
+	"gemini-4-carbon", "gemini-4-argon", "gemini-4-hydrogen", "gemini-4-neon",
+	// Gemini 3.x GA
+	"gemini-3.8-flash", "gemini-3.6-flash",
+	"gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+	// 端点保留但已自动路由:gemini-3.7-flash 走 3.8-flash,gemini-3.5-flash 走 3.6-flash
+	"gemini-3.7-flash", "gemini-3.5-flash",
+	// latest 别名
 	"gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest",
-	"gemini-2.5-flash-native-audio-latest",
-	// preview version
-	"gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts",
-	"gemini-2.5-flash-image", "gemini-2.5-flash-lite-preview-09-2025",
-	"gemini-3-flash-preview", "gemini-3.1-pro-preview",
-	"gemini-3.1-pro-preview-customtools",
-	"gemini-3-pro-image-preview", "nano-banana-pro-preview",
-	"gemini-3.1-flash-image-preview",
-	// stable version (Gemini 3.x GA,按官方模型页 google-models 映射)
-	"gemini-3-flash", "gemini-3.1-pro", "gemini-3.1-flash-lite",
-	"gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.7-flash",
-	"gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.8-flash-cyber",
-	// Gemini 4 与 3.8 TTS(官方 models 页 2026-11)
-	"gemini-4-carbon", "gemini-4-argon", "gemini-4-hydrogen",
-	"gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
-	"gemini-decision-1",
-	// image generation
+	// preview
+	"gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools",
+	"gemini-3-flash-preview", "gemini-3.1-flash-live-preview",
+	"gemini-3.1-flash-tts-preview", "gemini-3.5-live-translate-preview",
+	// 图像
 	"gemini-3-pro-image", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image",
-	"gemini-nano-banana-2.1",
-	// multimodal / live
-	"gemini-omni-flash-preview", "gemini-omni-1.1-flash", "gemini-omni-1.2-flash",
-	"gemini-2.5-flash-live-api",
-	// transcribe / translate
-	"gemini-3.5-transcribe", "gemini-3.5-live-translate",
-	// embedding / robotics
-	"gemini-embedding-2", "gemini-robotics-er-2",
-	"deep-research-pro-preview-12-2025",
-	"gemini-2.5-flash-native-audio-preview-09-2025", "gemini-2.5-flash-native-audio-preview-12-2025",
-	// gemma models
-	"gemma-3-1b-it", "gemma-3-4b-it", "gemma-3-12b-it",
-	"gemma-3-27b-it", "gemma-3n-e4b-it", "gemma-3n-e2b-it",
-	"gemma-4-31b-it", "gemma-4-26b-a4b-it",
-	// embedding models
-	"gemini-embedding-001", "gemini-embedding-2-preview",
-	// veo models
-	"veo-2.0-generate-001", "veo-3.0-generate-001", "veo-3.0-fast-generate-001",
-	"veo-3.1-generate-preview", "veo-3.1-fast-generate-preview",
-	// other models
-	"aqa",
+	"gemini-nano-banana-2.1", "gemini-2.5-flash-image",
+	"imagen-4.0-generate",
+	// 语音与实时
+	"gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
+	"gemini-3.8-live", "gemini-3.8-live-extended-thinking",
+	"gemini-3.5-transcribe", "gemini-3.5-transcribe-live",
+	// 已公告下线、当前仍可调用:tts 系列 2026-12-18,2.5 live 2027-03-31,
+	// gemini-2.5-flash 与 gemini-2.5-pro 自 2026-12-01 起自动路由到 3.x。
+	"gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts",
+	"gemini-2.5-flash-native-audio-preview-12-2025",
+	"gemini-2.5-flash", "gemini-2.5-pro",
+	// 2.5-flash-lite 未公布下线日期
+	"gemini-2.5-flash-lite",
+	// 视频与音乐
+	"gemini-omni-1.2-flash", "gemini-omni-1.1-flash",
+	"lyria-3.5", "lyria-3-clip-preview", "lyria-3-pro-preview", "lyria-realtime-exp",
+	// 向量与机器人
+	"gemini-embedding-2", "gemini-embedding-001",
+	"gemini-robotics-er-2", "gemini-robotics-er-2-preview", "gemini-robotics-er-2-streaming-preview",
+	// 开源模型
+	"gemma-4-26b-a4b-it",
+	// 决策与托管 agent
+	"gemini-decision-1", "genie-4",
+	"deep-research-preview-04-2026", "deep-research-max-preview-04-2026",
+	"antigravity-preview-09-2026",
 }
 
 var SafetySettingList = []string{

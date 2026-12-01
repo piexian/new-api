@@ -1,10 +1,9 @@
 package cerebras
 
 var ModelList = []string{
+	// Shared Inference 全量模型（inference-docs.cerebras.ai/models/overview）
 	"gpt-oss-120b",
 	"qwen-3.8-27b",
-	"zai-glm-4.7",
-	"gemma-4-31b",
 }
 
 var ChannelName = "cerebras"

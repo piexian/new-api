@@ -80,7 +80,7 @@ func TestFreeCompatibilitySkipsGoLane(t *testing.T) {
 		{constant.OpenCodeGoBaseURLAlias, "hy4-flash-free", false},
 		{constant.OpenCodeGoBaseURLAlias, "beam-free", false},
 		{constant.OpenCodeZenBaseURLAlias, "hy4-flash-free", true},
-		{constant.OpenCodeZenBaseURLAlias, "tidepool-alpha-free", true},
+		{constant.OpenCodeZenBaseURLAlias, "seaglass-alpha-free", true},
 		{constant.OpenCodeZenBaseURLAlias, "big-pickle", true},
 	} {
 		info := &relaycommon.RelayInfo{

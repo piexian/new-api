@@ -9,14 +9,9 @@ import "strings"
 
 var ModelList = []string{
 	// Text models (OpenAI + Anthropic)
-	"mimo-v2.5-pro",
-	"mimo-v2.5",
-	"mimo-v2-pro",
-	"mimo-v2-omni",
-	"mimo-v2-flash",
+	"mimo-v2.6-pro",
+	"mimo-v2.6-flash",
 	"mimo-v2.6-pro-ultraspeed",
-	// TTS V2
-	"mimo-v2-tts",
 	// TTS V2.5
 	"mimo-v2.5-tts",
 	"mimo-v2.5-tts-voicedesign",

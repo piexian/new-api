@@ -29,7 +29,7 @@ func TestOpenCodeKnownModelsOverrideChannelPassThrough(t *testing.T) {
 		mode                 int
 		wantPassThrough      bool
 	}{
-		{"zen responses to chat", constant.OpenCodeZenBaseURLAlias, "space-bunny-free", constant.APITypeOpenCode, constant.ChannelTypeOpenCode, types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, false},
+		{"zen responses to chat", constant.OpenCodeZenBaseURLAlias, "deepseek-v4.1-flash-free", constant.APITypeOpenCode, constant.ChannelTypeOpenCode, types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, false},
 		{"zen chat to responses", constant.OpenCodeZenBaseURLAlias, "gpt-6-sol", constant.APITypeOpenCode, constant.ChannelTypeOpenCode, types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, false},
 		{"go chat to claude", constant.OpenCodeGoBaseURLAlias, "qwen3.8-flash", constant.APITypeOpenCode, constant.ChannelTypeOpenCode, types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, false},
 		{"unknown zen model", constant.OpenCodeZenBaseURLAlias, "unlisted-open-code-model", constant.APITypeOpenCode, constant.ChannelTypeOpenCode, types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, true},
@@ -61,8 +61,8 @@ func TestOpenCodePassThroughUsesModelRouteInRelayHelpers(t *testing.T) {
 		wantedField, missingField      string
 		responses, unknown, globalOnly bool
 	}{
-		{"zen responses to chat", "/zen", "space-bunny-free", "/v1/responses", "/v1/chat/completions", "messages", "input", true, false, false},
-		{"zen responses global passthrough", "/zen", "space-bunny-free", "/v1/responses", "/v1/chat/completions", "messages", "input", true, false, true},
+		{"zen responses to chat", "/zen", "deepseek-v4.1-flash-free", "/v1/responses", "/v1/chat/completions", "messages", "input", true, false, false},
+		{"zen responses global passthrough", "/zen", "deepseek-v4.1-flash-free", "/v1/responses", "/v1/chat/completions", "messages", "input", true, false, true},
 		{"go responses to Chat-only model", "/zen/go", "space-bunny-free", "/v1/responses", "/v1/chat/completions", "messages", "input", true, false, false},
 		{"zen chat to responses", "/zen", "gpt-6-sol", "/v1/chat/completions", "/v1/responses", "input", "messages", false, false, false},
 		{"go chat to claude", "/zen/go", "qwen3.8-flash", "/v1/chat/completions", "/v1/messages", "messages", "input", false, false, false},

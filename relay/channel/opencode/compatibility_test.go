@@ -27,8 +27,8 @@ func TestFreeAndAlphaModelsUseTheirNativeRoutes(t *testing.T) {
 		mode  int
 	}{
 		{"mimo-v2.6-flash-free", "/openai/v1/chat/completions", requestModeOpenAI},
-		{"glm-5.3-flash-free", "/openai/v1/chat/completions", requestModeOpenAI},
-		{"muse-spark-1.3-contributor-free", "/openai/v1/responses", requestModeResponses},
+		{"deepseek-v4.1-flash-free", "/openai/v1/chat/completions", requestModeOpenAI},
+		{"muse-spark-1.3", "/openai/v1/responses", requestModeResponses},
 		{"omen-alpha", "/openai/v1/chat/completions", requestModeOpenAI},
 		{"custom-alpha", "/openai/v1/chat/completions", requestModeOpenAI},
 	} {
@@ -64,11 +64,11 @@ func TestChatViaResponsesUnknownModeConvertsResponseBack(t *testing.T) {
 	info := &relaycommon.RelayInfo{
 		RelayFormat: types.RelayFormatOpenAI,
 		RelayMode:   relayconstant.RelayModeUnknown,
-		ChannelMeta: &relaycommon.ChannelMeta{ChannelBaseUrl: constant.OpenCodeZenBaseURLAlias, UpstreamModelName: "muse-spark-1.3-contributor-free"},
+		ChannelMeta: &relaycommon.ChannelMeta{ChannelBaseUrl: constant.OpenCodeZenBaseURLAlias, UpstreamModelName: "muse-spark-1.3"},
 	}
 	a := &Adaptor{}
 	a.Init(info)
-	body := `{"id":"resp-test","object":"response","model":"muse-spark-1.3-contributor-free","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"hello"}]}],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}`
+	body := `{"id":"resp-test","object":"response","model":"muse-spark-1.3","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"hello"}]}],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}`
 	usage, apiErr := a.DoResponse(c, &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, info)
 	require.Nil(t, apiErr)
 	require.Equal(t, 7, usage.(*dto.Usage).TotalTokens)
@@ -321,12 +321,12 @@ func TestChatViaResponsesUnknownModeConvertsStreamBack(t *testing.T) {
 		IsStream:           true,
 		ShouldIncludeUsage: true,
 		DisablePing:        true,
-		ChannelMeta:        &relaycommon.ChannelMeta{ChannelBaseUrl: constant.OpenCodeZenBaseURLAlias, UpstreamModelName: "muse-spark-1.3-contributor-free"},
+		ChannelMeta:        &relaycommon.ChannelMeta{ChannelBaseUrl: constant.OpenCodeZenBaseURLAlias, UpstreamModelName: "muse-spark-1.3"},
 	}
 	a := &Adaptor{}
 	a.Init(info)
 	body := strings.Join([]string{
-		`data: {"type":"response.created","response":{"id":"resp_test","model":"muse-spark-1.3-contributor-free"}}`,
+		`data: {"type":"response.created","response":{"id":"resp_test","model":"muse-spark-1.3"}}`,
 		`data: {"type":"response.output_text.delta","delta":"hello"}`,
 		`data: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}}`,
 		`data: [DONE]`,

@@ -59,16 +59,16 @@ func TestChannelTestNormalizedEndpointBuildsRelayInfo(t *testing.T) {
 		endpoint    string
 		want        types.RelayFormat
 	}{
-		{"opencode explicit mimo-v2.5", constant.ChannelTypeOpenCode, "mimo-v2.5", "openai", types.RelayFormatOpenAI},
+		{"opencode explicit glm-5.3", constant.ChannelTypeOpenCode, "glm-5.3", "openai", types.RelayFormatOpenAI},
 		{"opencode explicit mimo-v2.6-flash", constant.ChannelTypeOpenCode, "mimo-v2.6-flash", "openai", types.RelayFormatOpenAI},
-		{"opencode automatic mimo-v2.5", constant.ChannelTypeOpenCode, "mimo-v2.5", "", types.RelayFormatOpenAI},
+		{"opencode automatic glm-5.3", constant.ChannelTypeOpenCode, "glm-5.3", "", types.RelayFormatOpenAI},
 		{"opencode automatic mimo-v2.6-flash", constant.ChannelTypeOpenCode, "mimo-v2.6-flash", "", types.RelayFormatOpenAI},
 		{"cohere automatic", constant.ChannelTypeCohere, "command-r", "", types.RelayFormatOpenAI},
 		{"typesafe explicit", constant.ChannelTypeTypeSafe, "jev-latest", "typesafe", types.RelayFormatTypeSafe},
 		{"typesafe automatic", constant.ChannelTypeTypeSafe, "jev-latest", "", types.RelayFormatTypeSafe},
 		{"opencode JEV free automatic", constant.ChannelTypeOpenCode, "jev-1.13-free", "", types.RelayFormatTypeSafe},
 		{"opencode JEV explicit", constant.ChannelTypeOpenCode, "jev-1.13", "typesafe", types.RelayFormatTypeSafe},
-		{"opencode Responses free automatic", constant.ChannelTypeOpenCode, "muse-spark-1.3-contributor-free", "", types.RelayFormatOpenAIResponses},
+		{"opencode Responses automatic", constant.ChannelTypeOpenCode, "muse-spark-1.3", "", types.RelayFormatOpenAIResponses},
 		{"gemini decisions on interactions", constant.ChannelTypeGeminiInteractions, "gemini-decision-1", "", types.RelayFormatGemini},
 		{"gemini decisions on gemini", constant.ChannelTypeGemini, "gemini-decision-1", "", types.RelayFormatGemini},
 	}

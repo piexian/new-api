@@ -7,8 +7,6 @@ var ModelList = []string{
 	"deepseek-v4-flash", "deepseek-v4-flash-none", "deepseek-v4-flash-max",
 	"deepseek-v4-flash-vision-exp",
 	"deepseek-v4-pro", "deepseek-v4-pro-none", "deepseek-v4-pro-max",
-	// V3 系旧名仍接受,实测路由至 deepseek-flash(思考模式)
-	"deepseek-chat", "deepseek-reasoner",
 	// 工具 API(2026-11-13 全家桶):/v1/tools/*
 	"deepseek-tts", "deepseek-asr", "deepseek-search", "deepseek-fetch",
 }
