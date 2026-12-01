@@ -117,7 +117,6 @@ import {
   IconSetting,
   IconCode,
   IconCopy,
-  IconGlobe,
   IconBolt,
   IconSearch,
   IconChevronDown,
@@ -472,7 +471,6 @@ const EditChannelModal = (props) => {
     }
   }, [inputs.param_override, t]);
   const [isIonetChannel, setIsIonetChannel] = useState(false);
-  const [ionetMetadata, setIonetMetadata] = useState(null);
   const [codexOAuthModalVisible, setCodexOAuthModalVisible] = useState(false);
   const [minimaxCodeAuthVisible, setMinimaxCodeAuthVisible] = useState(false);
   const [minimaxCodeDisclaimerVisible, setMinimaxCodeDisclaimerVisible] =
@@ -501,17 +499,9 @@ const EditChannelModal = (props) => {
   useEffect(() => {
     if (!isEdit) {
       setIsIonetChannel(false);
-      setIonetMetadata(null);
     }
   }, [isEdit]);
 
-  const handleOpenIonetDeployment = () => {
-    if (!ionetMetadata?.deployment_id) {
-      return;
-    }
-    const targetUrl = `/console/deployment?deployment_id=${ionetMetadata.deployment_id}`;
-    window.open(targetUrl, '_blank', 'noopener');
-  };
   const [verifyLoading, setVerifyLoading] = useState(false);
   const statusCodeRiskConfirmResolverRef = useRef(null);
   const [statusCodeRiskConfirmVisible, setStatusCodeRiskConfirmVisible] =
@@ -1429,7 +1419,6 @@ const EditChannelModal = (props) => {
       }
       const managedByIonet = !!parsedIonet;
       setIsIonetChannel(managedByIonet);
-      setIonetMetadata(parsedIonet);
 
       // Smart expand: auto-open advanced settings if any advanced field has a value
       const hasAdvancedValues =
@@ -3675,21 +3664,7 @@ const EditChannelModal = (props) => {
                           description={t(
                             '此渠道由 IO.NET 自动同步，类型、密钥和 API 地址已锁定。',
                           )}
-                        >
-                          <Space>
-                            {ionetMetadata?.deployment_id && (
-                              <Button
-                                size='small'
-                                theme='light'
-                                type='primary'
-                                icon={<IconGlobe />}
-                                onClick={handleOpenIonetDeployment}
-                              >
-                                {t('查看关联部署')}
-                              </Button>
-                            )}
-                          </Space>
-                        </Banner>
+                        />
                       )}
 
                       <Form.Select

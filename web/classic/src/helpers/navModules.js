@@ -52,7 +52,6 @@ const DEFAULT_SIDEBAR_MODULES = {
     enabled: true,
     channel: true,
     models: true,
-    deployment: true,
     redemption: true,
     user: true,
     ip_ban: true,
@@ -65,7 +64,6 @@ const DEFAULT_SIDEBAR_MODULES = {
 
 const SIDEBAR_ROUTE_RULES = [
   { prefix: '/console/models', section: 'admin', module: 'models' },
-  { prefix: '/console/deployment', section: 'admin', module: 'deployment' },
   { prefix: '/console/subscription', section: 'admin', module: 'subscription' },
   { prefix: '/console/channel', section: 'admin', module: 'channel' },
   { prefix: '/console/redemption', section: 'admin', module: 'redemption' },

@@ -86,7 +86,6 @@ import {
   Settings,
   CircleUser,
   Package,
-  Server,
   CalendarClock,
   ShieldBan,
   ShieldAlert,
@@ -168,8 +167,6 @@ export function getLucideIcon(key, selected = false) {
       return <ShieldAlert {...commonProps} color={iconColor} />;
     case 'models':
       return <Package {...commonProps} color={iconColor} />;
-    case 'deployment':
-      return <Server {...commonProps} color={iconColor} />;
     case 'subscription':
       return <CalendarClock {...commonProps} color={iconColor} />;
     case 'setting':
