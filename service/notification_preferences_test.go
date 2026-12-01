@@ -16,6 +16,7 @@ func TestNotificationPreferences(t *testing.T) {
 		{EmailTemplateEventSubscriptionSucceeded, "subscription"},
 		{EmailTemplateEventSubscriptionExpired, "subscription"},
 		{EmailTemplateEventUserDisabled, "security"},
+		{EmailTemplateEventUserEnabled, "security"},
 		{EmailTemplateEventAccountAutoBanned, "security"},
 		{EmailTemplateEventChannelAutoDisabled, "system"},
 		{EmailTemplateEventChannelModelUpdates, "upstream"},

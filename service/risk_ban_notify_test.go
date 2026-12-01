@@ -110,3 +110,59 @@ func TestRiskBanInfoAdminContentRetainsAuditDetails(t *testing.T) {
 		assert.True(t, strings.Contains(content, detail), detail)
 	}
 }
+
+func TestFormatBanDurationMinutes(t *testing.T) {
+	assert.Equal(t, "-", formatBanDurationMinutes(0, i18n.LangZhCN))
+	assert.Equal(t, "30 分钟", formatBanDurationMinutes(30, i18n.LangZhCN))
+	assert.Equal(t, "1 小时", formatBanDurationMinutes(60, i18n.LangZhCN))
+	assert.Equal(t, "90 分钟", formatBanDurationMinutes(90, i18n.LangZhCN))
+	assert.Equal(t, "4 小时", formatBanDurationMinutes(240, i18n.LangZhCN))
+	assert.Equal(t, "1 天", formatBanDurationMinutes(1440, i18n.LangZhCN))
+	assert.Equal(t, "1 天 1 小时", formatBanDurationMinutes(1500, i18n.LangZhCN))
+	assert.Equal(t, "7 天", formatBanDurationMinutes(10080, i18n.LangZhCN))
+	assert.Equal(t, "30 天", formatBanDurationMinutes(43200, i18n.LangZhCN))
+
+	assert.Equal(t, "30 分鐘", formatBanDurationMinutes(30, i18n.LangZhTW))
+	assert.Equal(t, "4 小時", formatBanDurationMinutes(240, i18n.LangZhTW))
+	assert.Equal(t, "7 天", formatBanDurationMinutes(10080, i18n.LangZhTW))
+
+	assert.Equal(t, "1 minute", formatBanDurationMinutes(1, i18n.LangEn))
+	assert.Equal(t, "90 minutes", formatBanDurationMinutes(90, i18n.LangEn))
+	assert.Equal(t, "1 hour", formatBanDurationMinutes(60, i18n.LangEn))
+	assert.Equal(t, "4 hours", formatBanDurationMinutes(240, i18n.LangEn))
+	assert.Equal(t, "1 day", formatBanDurationMinutes(1440, i18n.LangEn))
+	assert.Equal(t, "1 day 1 hour", formatBanDurationMinutes(1500, i18n.LangEn))
+	assert.Equal(t, "7 days", formatBanDurationMinutes(10080, i18n.LangEn))
+}
+
+func TestRiskBanInfoPermanentBanLocalizationAndEmptyUnbanAt(t *testing.T) {
+	info := RiskBanInfo{
+		IsPermanent: true,
+		UnbanAt:     0,
+		AppealHint:  "Please contact support.",
+	}
+
+	enVars := info.toUserEmailVariables(i18n.LangEn)
+	assert.Equal(t, map[string]string{
+		"ban_type":     "Permanent",
+		"ban_duration": "Permanent",
+		"unban_at":     "",
+		"appeal_hint":  "Please contact support.",
+	}, enVars)
+
+	zhVars := info.toUserEmailVariables(i18n.LangZhCN)
+	assert.Equal(t, map[string]string{
+		"ban_type":     "永久封禁",
+		"ban_duration": "永久",
+		"unban_at":     "",
+		"appeal_hint":  "Please contact support.",
+	}, zhVars)
+
+	twVars := info.toUserEmailVariables(i18n.LangZhTW)
+	assert.Equal(t, map[string]string{
+		"ban_type":     "永久停用",
+		"ban_duration": "永久",
+		"unban_at":     "",
+		"appeal_hint":  "Please contact support.",
+	}, twVars)
+}

@@ -116,7 +116,8 @@ func UnbanProbeUser(c *gin.Context) {
 		common.ApiErrorMsg(c, "该用户不是被风控自动封禁的，请通过用户管理手动解禁")
 		return
 	}
-	if _, err := model.EnableUserByRiskBan(id); err != nil {
+	enabled, err := model.EnableUserByRiskBan(id)
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -124,6 +125,9 @@ func UnbanProbeUser(c *gin.Context) {
 	_ = model.InvalidateUserTokensCache(id)
 	_ = model.ResetProbeUserAbuse(id)
 	service.ClearRiskLiveProgress(service.RiskLiveSourceProbeGuard, risk_setting.DimensionUser, strconv.Itoa(id))
+	if enabled {
+		service.NotifyAccountEnabled(*user, service.UnbanSourceRisk)
+	}
 	common.ApiSuccess(c, gin.H{"id": id})
 }
 

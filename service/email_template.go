@@ -29,6 +29,7 @@ const (
 	EmailTemplateEventSubscriptionSucceeded  = "subscription.succeeded"
 	EmailTemplateEventSubscriptionExpired    = "subscription.expired"
 	EmailTemplateEventUserDisabled           = "account.disabled"
+	EmailTemplateEventUserEnabled            = "account.enabled"
 	EmailTemplateEventAccountAutoBanned      = "account.auto_banned"
 	EmailTemplateEventChannelAutoDisabled    = "channel.auto_disabled"
 	EmailTemplateEventChannelAutoEnabled     = "channel.auto_enabled"
@@ -41,6 +42,7 @@ const (
 	emailTemplateSubjectMaxLength = 200
 	emailTemplateHTMLMaxLength    = 50000
 	emailOptionalURLAttribute     = "data-email-optional-url"
+	emailOptionalValueAttribute   = "data-email-optional-value"
 )
 
 type EmailTemplateEventInfo struct {
@@ -93,6 +95,7 @@ var (
 		{Event: EmailTemplateEventSubscriptionSucceeded, Placeholders: emailTemplatePlaceholders("user_id", "subscription_id", "plan_id", "subscription_name", "amount_total", "start_at", "end_at", "next_reset_at", "reset_period", "payment_amount", "payment_method", "payment_provider", "subscription_source")},
 		{Event: EmailTemplateEventSubscriptionExpired, Placeholders: emailTemplatePlaceholders("user_id", "subscription_id", "plan_id", "subscription_name", "expired_at", "subscription_source", "allow_wallet_overflow")},
 		{Event: EmailTemplateEventUserDisabled, Placeholders: emailTemplatePlaceholders("user_id", "username", "display_name", "disable_reason", "disabled_at", "ban_type", "ban_duration", "unban_at")},
+		{Event: EmailTemplateEventUserEnabled, Placeholders: emailTemplatePlaceholders("user_id", "username", "display_name", "enabled_at", "unban_source")},
 		{Event: EmailTemplateEventAccountAutoBanned, Placeholders: emailTemplatePlaceholders("ban_type", "ban_duration", "unban_at", "appeal_hint")},
 		{Event: EmailTemplateEventChannelAutoDisabled, Placeholders: emailTemplatePlaceholders("channel_id", "channel_name", "channel_type", "reason")},
 		{Event: EmailTemplateEventChannelAutoEnabled, Placeholders: emailTemplatePlaceholders("channel_id", "channel_name", "channel_type")},
@@ -328,7 +331,9 @@ func renderEmailTemplateText(source string, variables map[string]string, escapeH
 }
 
 func prepareEmailTemplateHTML(source string, variables map[string]string) (string, error) {
-	if !strings.Contains(source, emailOptionalURLAttribute) && !emailHTMLUsesUnavailableURL(source, variables) {
+	if !strings.Contains(source, emailOptionalURLAttribute) &&
+		!strings.Contains(source, emailOptionalValueAttribute) &&
+		!emailHTMLUsesUnavailableURL(source, variables) {
 		return source, nil
 	}
 	document, err := xhtml.Parse(strings.NewReader(source))
@@ -347,6 +352,23 @@ func emailHTMLUsesUnavailableURL(source string, variables map[string]string) boo
 	for _, match := range emailTemplateTokenRegex.FindAllStringSubmatch(source, -1) {
 		key := strings.TrimSpace(match[1])
 		if strings.HasSuffix(key, "_url") && strings.TrimSpace(variables[key]) == "" {
+			return true
+		}
+	}
+	return false
+}
+
+// emailOptionalValueMissing 判断可选值占位符是否为空或占位短横线，用于渲染时省略整块节点。
+func emailOptionalValueMissing(source string, variables map[string]string) bool {
+	matches := emailTemplateTokenRegex.FindAllStringSubmatch(source, -1)
+	if len(matches) == 0 {
+		val := strings.TrimSpace(source)
+		return val == "" || val == "-"
+	}
+	for _, match := range matches {
+		key := strings.TrimSpace(match[1])
+		val := strings.TrimSpace(variables[key])
+		if val == "" || val == "-" {
 			return true
 		}
 	}
@@ -374,7 +396,15 @@ func sanitizeEmailTemplateNode(node *xhtml.Node, variables map[string]string) bo
 	attributes := node.Attr[:0]
 	for _, attribute := range node.Attr {
 		if attribute.Key == emailOptionalURLAttribute {
-			removeOptionalNode = emailHTMLUsesUnavailableURL(attribute.Val, variables)
+			if emailHTMLUsesUnavailableURL(attribute.Val, variables) {
+				removeOptionalNode = true
+			}
+			continue
+		}
+		if attribute.Key == emailOptionalValueAttribute {
+			if emailOptionalValueMissing(attribute.Val, variables) {
+				removeOptionalNode = true
+			}
 			continue
 		}
 		attributes = append(attributes, attribute)
@@ -509,6 +539,8 @@ func SampleEmailTemplateVariables(event string) map[string]string {
 		"display_name":              "Example User",
 		"disable_reason":            "Terms of service violation",
 		"disabled_at":               time.Now().Format(time.RFC1123),
+		"enabled_at":                time.Now().Format(time.RFC1123),
+		"unban_source":              "admin",
 		"channel_id":                "12",
 		"channel_name":              "Primary OpenAI",
 		"channel_type":              "1",
@@ -536,7 +568,7 @@ func SampleEmailTemplateVariables(event string) map[string]string {
 		"ban_reason":                "Repeated upstream authentication failures",
 		"is_permanent":              "no",
 		"ban_type":                  "Temporary",
-		"ban_duration":              "240 分钟",
+		"ban_duration":              "4 小时",
 		"banned_at":                 time.Now().Format(time.RFC1123),
 		"unban_at":                  time.Now().Add(4 * time.Hour).Format(time.RFC1123),
 		"offense_count":             "2",
@@ -679,6 +711,7 @@ func buildDefaultEmailTemplates() map[string]map[string]defaultEmailTemplate {
 		EmailTemplateEventSubscriptionSucceeded:  withOptOutHint(buildSubscriptionSucceededTemplates()),
 		EmailTemplateEventSubscriptionExpired:    withOptOutHint(buildSubscriptionExpiredTemplates()),
 		EmailTemplateEventUserDisabled:           withOptOutHint(buildUserDisabledTemplates()),
+		EmailTemplateEventUserEnabled:            withOptOutHint(buildUserEnabledTemplates()),
 		EmailTemplateEventAccountAutoBanned:      withOptOutHint(buildAccountAutoBannedTemplates()),
 		EmailTemplateEventChannelAutoDisabled:    withOptOutHint(buildChannelAutoDisabledTemplates()),
 		EmailTemplateEventChannelAutoEnabled:     withOptOutHint(buildChannelAutoEnabledTemplates()),
@@ -1079,36 +1112,101 @@ func buildUserDisabledTemplates() map[string]defaultEmailTemplate {
 	return map[string]defaultEmailTemplate{
 		i18n.LangEn: {
 			Subject: "[{{ site_name }}] Your account was disabled",
-			HTML: emailHTMLLayout("Account disabled", "Your account can no longer access {{ site_name }}.", emailDetailTable(
-				"Account", "{{ display_name }} ({{ username }}, #{{ user_id }})",
-				"Reason", "{{ disable_reason }}",
-				"Ban type", "{{ ban_type }}",
-				"Duration", "{{ ban_duration }}",
-				"Disabled at", "{{ disabled_at }}",
-				"Available again at", "{{ unban_at }}",
-			)),
+			HTML: emailHTMLLayoutWithBadge(
+				emailStatusBadge("{{ ban_type }}", "#fef2f2", "#fecaca", "#b91c1c", "{{ ban_type }}"),
+				"Account disabled",
+				"Your account {{ display_name }} currently cannot access {{ site_name }}.",
+				emailCalloutPanel("Reason", "{{ disable_reason }}", "#fee2e2", "#dc2626", "#fef2f2", "#991b1b", "#1f2937", "{{ disable_reason }}")+"\n"+
+					emailDetailTableRows(
+						emailDetailRow{Label: "Account", Value: "{{ display_name }} ({{ username }}, #{{ user_id }})"},
+						emailDetailRow{Label: "Duration", Value: "{{ ban_duration }}", OptionalValue: "{{ ban_duration }}"},
+						emailDetailRow{Label: "Disabled at", Value: "{{ disabled_at }}"},
+						emailDetailRow{Label: "Available again at", Value: "{{ unban_at }}", OptionalValue: "{{ unban_at }}"},
+					)+"\n"+
+					`<p style="margin:20px 0 0;color:#667085;font-size:13px;line-height:20px;">If you have questions about this action, please contact the site administrator.</p>`,
+			),
 		},
 		i18n.LangZhCN: {
 			Subject: "[{{ site_name }}] 您的账号已被封禁",
-			HTML: emailHTMLLayout("账号已被封禁", "您的账号已无法继续访问 {{ site_name }}。", emailDetailTable(
-				"账号", "{{ display_name }}（{{ username }}，#{{ user_id }}）",
-				"封禁理由", "{{ disable_reason }}",
-				"封禁类型", "{{ ban_type }}",
-				"封禁时长", "{{ ban_duration }}",
-				"封禁时间", "{{ disabled_at }}",
-				"自动解封时间", "{{ unban_at }}",
-			)),
+			HTML: emailHTMLLayoutWithBadge(
+				emailStatusBadge("{{ ban_type }}", "#fef2f2", "#fecaca", "#b91c1c", "{{ ban_type }}"),
+				"账号已被封禁",
+				"您的账号 {{ display_name }} 当前已暂停访问 {{ site_name }}。",
+				emailCalloutPanel("封禁理由", "{{ disable_reason }}", "#fee2e2", "#dc2626", "#fef2f2", "#991b1b", "#1f2937", "{{ disable_reason }}")+"\n"+
+					emailDetailTableRows(
+						emailDetailRow{Label: "账号", Value: "{{ display_name }}（{{ username }}，#{{ user_id }}）"},
+						emailDetailRow{Label: "封禁时长", Value: "{{ ban_duration }}", OptionalValue: "{{ ban_duration }}"},
+						emailDetailRow{Label: "封禁时间", Value: "{{ disabled_at }}"},
+						emailDetailRow{Label: "预计自动解封", Value: "{{ unban_at }}", OptionalValue: "{{ unban_at }}"},
+					)+"\n"+
+					`<p style="margin:20px 0 0;color:#667085;font-size:13px;line-height:20px;">如对本次处理有疑问，请联系站点管理员。</p>`,
+			),
 		},
 		i18n.LangZhTW: {
 			Subject: "[{{ site_name }}] 您的帳號已被停用",
-			HTML: emailHTMLLayout("帳號已被停用", "您的帳號已無法繼續存取 {{ site_name }}。", emailDetailTable(
-				"帳號", "{{ display_name }}（{{ username }}，#{{ user_id }}）",
-				"停用理由", "{{ disable_reason }}",
-				"停用類型", "{{ ban_type }}",
-				"停用時長", "{{ ban_duration }}",
-				"停用時間", "{{ disabled_at }}",
-				"自動恢復時間", "{{ unban_at }}",
-			)),
+			HTML: emailHTMLLayoutWithBadge(
+				emailStatusBadge("{{ ban_type }}", "#fef2f2", "#fecaca", "#b91c1c", "{{ ban_type }}"),
+				"帳號已被停用",
+				"您的帳號 {{ display_name }} 目前已暫停存取 {{ site_name }}。",
+				emailCalloutPanel("停用理由", "{{ disable_reason }}", "#fee2e2", "#dc2626", "#fef2f2", "#991b1b", "#1f2937", "{{ disable_reason }}")+"\n"+
+					emailDetailTableRows(
+						emailDetailRow{Label: "帳號", Value: "{{ display_name }}（{{ username }}，#{{ user_id }}）"},
+						emailDetailRow{Label: "停用時長", Value: "{{ ban_duration }}", OptionalValue: "{{ ban_duration }}"},
+						emailDetailRow{Label: "停用時間", Value: "{{ disabled_at }}"},
+						emailDetailRow{Label: "預計自動恢復", Value: "{{ unban_at }}", OptionalValue: "{{ unban_at }}"},
+					)+"\n"+
+					`<p style="margin:20px 0 0;color:#667085;font-size:13px;line-height:20px;">如對本次處理有疑問，請聯絡站點管理員。</p>`,
+			),
+		},
+	}
+}
+
+func buildUserEnabledTemplates() map[string]defaultEmailTemplate {
+	return map[string]defaultEmailTemplate{
+		i18n.LangEn: {
+			Subject: "[{{ site_name }}] Your account has been restored",
+			HTML: emailHTMLLayoutWithBadge(
+				emailStatusBadge("Restored", "#f0fdf4", "#bbf7d0", "#15803d", ""),
+				"Account restored",
+				"Your account {{ display_name }} is active again and ready to use on {{ site_name }}.",
+				emailCalloutPanel("Access restored", "Your login access and existing valid API tokens have been restored. Please follow site guidelines to avoid future restrictions.", "#dcfce7", "#16a34a", "#f0fdf4", "#166534", "#14532d", "")+"\n"+
+					emailDetailTableRows(
+						emailDetailRow{Label: "Account", Value: "{{ display_name }} ({{ username }}, #{{ user_id }})"},
+						emailDetailRow{Label: "Restore method", Value: "{{ unban_source }}"},
+						emailDetailRow{Label: "Restored at", Value: "{{ enabled_at }}"},
+					)+"\n"+
+					emailActionButton("Go to {{ site_name }}", "{{ site_url }}"),
+			),
+		},
+		i18n.LangZhCN: {
+			Subject: "[{{ site_name }}] 您的账号已解封",
+			HTML: emailHTMLLayoutWithBadge(
+				emailStatusBadge("已恢复正常", "#f0fdf4", "#bbf7d0", "#15803d", ""),
+				"账号已解封",
+				"您的账号 {{ display_name }} 已恢复正常访问，现在可以继续使用 {{ site_name }}。",
+				emailCalloutPanel("访问权限已恢复", "您的账号登录及原有可用令牌均已恢复正常，请规范使用，避免再次触发限制。", "#dcfce7", "#16a34a", "#f0fdf4", "#166534", "#14532d", "")+"\n"+
+					emailDetailTableRows(
+						emailDetailRow{Label: "账号", Value: "{{ display_name }}（{{ username }}，#{{ user_id }}）"},
+						emailDetailRow{Label: "解封方式", Value: "{{ unban_source }}"},
+						emailDetailRow{Label: "解封时间", Value: "{{ enabled_at }}"},
+					)+"\n"+
+					emailActionButton("前往 {{ site_name }}", "{{ site_url }}"),
+			),
+		},
+		i18n.LangZhTW: {
+			Subject: "[{{ site_name }}] 您的帳號已恢復使用",
+			HTML: emailHTMLLayoutWithBadge(
+				emailStatusBadge("已恢復正常", "#f0fdf4", "#bbf7d0", "#15803d", ""),
+				"帳號已恢復使用",
+				"您的帳號 {{ display_name }} 已恢復正常存取，現在可以繼續使用 {{ site_name }}。",
+				emailCalloutPanel("存取權限已恢復", "您的帳號登入及原有可用權杖均已恢復正常，請依規範使用，避免再次觸發限制。", "#dcfce7", "#16a34a", "#f0fdf4", "#166534", "#14532d", "")+"\n"+
+					emailDetailTableRows(
+						emailDetailRow{Label: "帳號", Value: "{{ display_name }}（{{ username }}，#{{ user_id }}）"},
+						emailDetailRow{Label: "恢復方式", Value: "{{ unban_source }}"},
+						emailDetailRow{Label: "恢復時間", Value: "{{ enabled_at }}"},
+					)+"\n"+
+					emailActionButton("前往 {{ site_name }}", "{{ site_url }}"),
+			),
 		},
 	}
 }
@@ -1117,32 +1215,55 @@ func buildAccountAutoBannedTemplates() map[string]defaultEmailTemplate {
 	return map[string]defaultEmailTemplate{
 		i18n.LangEn: {
 			Subject: "[{{ site_name }}] Account access restriction notice",
-			HTML: emailHTMLLayout("Account access restricted", "Access to your account is currently restricted.", emailDetailTable(
-				"Restriction type", "{{ ban_type }}",
-				"Duration", "{{ ban_duration }}",
-				"Expected restoration", "{{ unban_at }}",
-			)+"\n"+emailTextPanel("{{ appeal_hint }}")),
+			HTML: emailHTMLLayoutWithBadge(
+				emailStatusBadge("{{ ban_type }}", "#fef2f2", "#fecaca", "#b91c1c", "{{ ban_type }}"),
+				"Account access restricted",
+				"Access to your account on {{ site_name }} is currently restricted.",
+				emailDetailTableRows(
+					emailDetailRow{Label: "Duration", Value: "{{ ban_duration }}"},
+					emailDetailRow{Label: "Expected restoration", Value: "{{ unban_at }}", OptionalValue: "{{ unban_at }}"},
+				)+"\n"+
+					emailCalloutPanel("Next steps", "{{ appeal_hint }}", "#eaecf0", "#98a2b3", "#f8fafc", "#475467", "#344054", "{{ appeal_hint }}"),
+			),
 		},
 		i18n.LangZhCN: {
 			Subject: "[{{ site_name }}] 账号访问受限通知",
-			HTML: emailHTMLLayout("账号访问已受限", "您的账号当前无法继续访问 {{ site_name }}。", emailDetailTable(
-				"限制类型", "{{ ban_type }}",
-				"限制时长", "{{ ban_duration }}",
-				"预计恢复时间", "{{ unban_at }}",
-			)+"\n"+emailTextPanel("{{ appeal_hint }}")),
+			HTML: emailHTMLLayoutWithBadge(
+				emailStatusBadge("{{ ban_type }}", "#fef2f2", "#fecaca", "#b91c1c", "{{ ban_type }}"),
+				"账号访问已受限",
+				"您的账号当前暂时无法访问 {{ site_name }}，限制详情如下。",
+				emailDetailTableRows(
+					emailDetailRow{Label: "限制时长", Value: "{{ ban_duration }}"},
+					emailDetailRow{Label: "预计恢复时间", Value: "{{ unban_at }}", OptionalValue: "{{ unban_at }}"},
+				)+"\n"+
+					emailCalloutPanel("处理说明", "{{ appeal_hint }}", "#eaecf0", "#98a2b3", "#f8fafc", "#475467", "#344054", "{{ appeal_hint }}"),
+			),
 		},
 		i18n.LangZhTW: {
 			Subject: "[{{ site_name }}] 帳號存取受限通知",
-			HTML: emailHTMLLayout("帳號存取已受限", "您的帳號目前無法繼續存取 {{ site_name }}。", emailDetailTable(
-				"限制類型", "{{ ban_type }}",
-				"限制時長", "{{ ban_duration }}",
-				"預計恢復時間", "{{ unban_at }}",
-			)+"\n"+emailTextPanel("{{ appeal_hint }}")),
+			HTML: emailHTMLLayoutWithBadge(
+				emailStatusBadge("{{ ban_type }}", "#fef2f2", "#fecaca", "#b91c1c", "{{ ban_type }}"),
+				"帳號存取已受限",
+				"您的帳號目前暫時無法存取 {{ site_name }}，限制詳情如下。",
+				emailDetailTableRows(
+					emailDetailRow{Label: "限制時長", Value: "{{ ban_duration }}"},
+					emailDetailRow{Label: "預計恢復時間", Value: "{{ unban_at }}", OptionalValue: "{{ unban_at }}"},
+				)+"\n"+
+					emailCalloutPanel("處理說明", "{{ appeal_hint }}", "#eaecf0", "#98a2b3", "#f8fafc", "#475467", "#344054", "{{ appeal_hint }}"),
+			),
 		},
 	}
 }
 
 func emailHTMLLayout(title, intro, content string) string {
+	return emailHTMLLayoutWithBadge("", title, intro, content)
+}
+
+func emailHTMLLayoutWithBadge(badge, title, intro, content string) string {
+	badgeBlock := ""
+	if strings.TrimSpace(badge) != "" {
+		badgeBlock = indentEmailHTML(badge, "                ") + "\n"
+	}
 	return `<!doctype html>
 <html>
   <head>
@@ -1169,7 +1290,7 @@ func emailHTMLLayout(title, intro, content string) string {
             </tr>
             <tr>
               <td style="padding:36px 32px;">
-                <h1 style="margin:0 0 14px;font-size:24px;line-height:32px;font-weight:700;color:#101828;">` + title + `</h1>
+` + badgeBlock + `                <h1 style="margin:0 0 14px;font-size:24px;line-height:32px;font-weight:700;color:#101828;">` + title + `</h1>
                 <p style="margin:0;color:#475467;font-size:16px;line-height:26px;">` + intro + `</p>
 ` + indentEmailHTML(content, "                ") + `
               </td>
@@ -1232,6 +1353,11 @@ var emailEnumValueTranslations = map[string]map[string]map[string]string{
 		i18n.LangZhTW: {"true": "允許", "false": "不允許"},
 		i18n.LangZhCN: {"true": "允许", "false": "不允许"},
 	},
+	"unban_source": {
+		i18n.LangEn:   {"admin": "Restored by administrator", "risk": "Restriction lifted by risk review", "expired": "Temporary restriction expired"},
+		i18n.LangZhTW: {"admin": "管理員手動恢復", "risk": "風控解除停用", "expired": "暫時停用到期自動恢復"},
+		i18n.LangZhCN: {"admin": "管理员手动解封", "risk": "风控解除封禁", "expired": "临时封禁到期自动恢复"},
+	},
 }
 
 // localizeEmailVariableValues 按邮件语言就地翻译枚举型变量的值。
@@ -1273,12 +1399,55 @@ func emailActionButton(label, actionURL string) string {
 </table>`
 }
 
+type emailDetailRow struct {
+	Label         string
+	Value         string
+	OptionalValue string
+}
+
+func emailStatusBadge(label, bgColor, borderColor, textColor, optionalValue string) string {
+	optAttr := ""
+	if optionalValue != "" {
+		optAttr = ` ` + emailOptionalValueAttribute + `="` + optionalValue + `"`
+	}
+	return `<div` + optAttr + ` style="margin:0 0 14px;">
+  <span style="display:inline-block;padding:4px 10px;border:1px solid ` + borderColor + `;border-radius:999px;background:` + bgColor + `;color:` + textColor + `;font-size:12px;line-height:16px;font-weight:700;">` + label + `</span>
+</div>`
+}
+
+func emailCalloutPanel(label, content, borderColor, accentColor, bgColor, labelColor, textColor, optionalValue string) string {
+	optAttr := ""
+	if optionalValue != "" {
+		optAttr = ` ` + emailOptionalValueAttribute + `="` + optionalValue + `"`
+	}
+	return `<div` + optAttr + ` style="margin-top:24px;padding:16px 18px;border:1px solid ` + borderColor + `;border-left:3px solid ` + accentColor + `;border-radius:6px;background:` + bgColor + `;">
+  <div style="margin:0 0 6px;font-size:12px;line-height:18px;font-weight:700;color:` + labelColor + `;">` + label + `</div>
+  <div style="margin:0;color:` + textColor + `;font-size:14px;line-height:22px;white-space:pre-wrap;word-break:break-word;">` + content + `</div>
+</div>`
+}
+
 func emailDetailTable(items ...string) string {
-	var rows strings.Builder
+	rows := make([]emailDetailRow, 0, len(items)/2)
 	for index := 0; index+1 < len(items); index += 2 {
-		rows.WriteString(`<tr>
-    <td style="width:38%;padding:10px 12px;border-bottom:1px solid #eaecf0;color:#667085;font-size:13px;line-height:20px;vertical-align:top;">` + items[index] + `</td>
-    <td style="padding:10px 12px;border-bottom:1px solid #eaecf0;color:#101828;font-size:14px;line-height:20px;font-weight:600;vertical-align:top;white-space:pre-wrap;word-break:break-word;">` + items[index+1] + `</td>
+		rows = append(rows, emailDetailRow{Label: items[index], Value: items[index+1]})
+	}
+	return emailDetailTableRows(rows...)
+}
+
+func emailDetailTableRows(items ...emailDetailRow) string {
+	var rows strings.Builder
+	for index, item := range items {
+		optAttr := ""
+		if item.OptionalValue != "" {
+			optAttr = ` ` + emailOptionalValueAttribute + `="` + item.OptionalValue + `"`
+		}
+		borderStyle := ""
+		if index > 0 {
+			borderStyle = "border-top:1px solid #eaecf0;"
+		}
+		rows.WriteString(`<tr` + optAttr + `>
+    <td style="width:36%;padding:11px 14px;` + borderStyle + `color:#667085;font-size:13px;line-height:20px;vertical-align:top;">` + item.Label + `</td>
+    <td style="padding:11px 14px;` + borderStyle + `color:#101828;font-size:14px;line-height:20px;font-weight:600;vertical-align:top;white-space:pre-wrap;word-break:break-word;">` + item.Value + `</td>
   </tr>`)
 	}
 	return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:24px;border:1px solid #eaecf0;border-radius:6px;border-collapse:separate;overflow:hidden;">

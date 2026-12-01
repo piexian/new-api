@@ -5918,7 +5918,10 @@
     "Passkey 登录失败，请重试": "Đăng nhập bằng Passkey thất bại, vui lòng thử lại",
     "已取消 Passkey 登录": "Đã hủy đăng nhập bằng Passkey",
     "备用码必须是8位": "Mã dự phòng phải gồm 8 ký tự",
-    "验证码必须是6位数字": "Mã xác minh phải gồm 6 chữ số"
+    "验证码必须是6位数字": "Mã xác minh phải gồm 6 chữ số",
+    "Account disabled": "Tài khoản đã bị vô hiệu hóa",
+    "Account restored": "Tài khoản đã được khôi phục",
+    "Account access restricted": "Quyền truy cập tài khoản bị hạn chế"
   },
   "RPM/并发": "RPM / Đồng thời",
   "[\"vip\", \"svip\"]": "[\"vip\", \"svip\"]",

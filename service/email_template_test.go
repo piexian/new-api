@@ -12,14 +12,15 @@ import (
 
 func TestDefaultEmailTemplatesCoverEveryEventAndLocale(t *testing.T) {
 	catalog := GetEmailTemplateCatalog()
-	require.Len(t, catalog.Events, 17)
+	require.Len(t, catalog.Events, 18)
 	require.ElementsMatch(t, []string{i18n.LangZhCN, i18n.LangZhTW, i18n.LangEn}, catalog.Locales)
 	requiredEventPlaceholders := map[string][]string{
 		EmailTemplateEventSubscriptionResetQuota: {"quota_status", "reset_period", "reset_at", "reset_in"},
 		EmailTemplateEventSubscriptionSucceeded:  {"subscription_id", "payment_provider", "subscription_source"},
 		EmailTemplateEventSubscriptionExpired:    {"subscription_id", "expired_at", "allow_wallet_overflow"},
 		EmailTemplateEventTopUpSucceeded:         {"order_no", "quota_added", "completed_at"},
-		EmailTemplateEventUserDisabled:           {"disable_reason", "disabled_at"},
+		EmailTemplateEventUserDisabled:           {"disable_reason", "disabled_at", "ban_type", "ban_duration", "unban_at"},
+		EmailTemplateEventUserEnabled:            {"user_id", "username", "display_name", "enabled_at", "unban_source"},
 	}
 
 	for _, event := range catalog.Events {
@@ -215,6 +216,118 @@ func TestUserDisabledTemplateIncludesReason(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, rendered.HTML, "封禁理由")
 	assert.Contains(t, rendered.HTML, "恶意请求导致上游风险")
+	assert.NotContains(t, rendered.HTML, "预计自动解封")
+	assert.NotContains(t, rendered.HTML, emailOptionalValueAttribute)
+}
+
+func TestUserDisabledTemplateOptionalRowsForPermanentAndTemporaryBan(t *testing.T) {
+	template, err := GetEmailTemplate(EmailTemplateEventUserDisabled, i18n.LangZhCN)
+	require.NoError(t, err)
+
+	permanentRendered, err := RenderEmailTemplate(template, map[string]string{
+		"site_name":      "New API",
+		"user_id":        "42",
+		"username":       "alice",
+		"display_name":   "Alice",
+		"disable_reason": "违反站点使用条款",
+		"disabled_at":    "2026-12-01 22:00:00",
+		"ban_type":       "永久封禁",
+		"ban_duration":   "永久",
+		"unban_at":       "",
+	})
+	require.NoError(t, err)
+	assert.Contains(t, permanentRendered.HTML, "永久封禁")
+	assert.Contains(t, permanentRendered.HTML, "违反站点使用条款")
+	assert.Contains(t, permanentRendered.HTML, "封禁时长")
+	assert.NotContains(t, permanentRendered.HTML, "预计自动解封")
+	assert.NotContains(t, permanentRendered.HTML, emailOptionalValueAttribute)
+
+	tempRendered, err := RenderEmailTemplate(template, map[string]string{
+		"site_name":      "New API",
+		"user_id":        "42",
+		"username":       "alice",
+		"display_name":   "Alice",
+		"disable_reason": "多开异常触发限制",
+		"disabled_at":    "2026-12-01 22:00:00",
+		"ban_type":       "临时封禁",
+		"ban_duration":   "4 小时",
+		"unban_at":       "2026-12-02 02:00:00",
+	})
+	require.NoError(t, err)
+	assert.Contains(t, tempRendered.HTML, "临时封禁")
+	assert.Contains(t, tempRendered.HTML, "4 小时")
+	assert.Contains(t, tempRendered.HTML, "预计自动解封")
+	assert.Contains(t, tempRendered.HTML, "2026-12-02 02:00:00")
+	assert.NotContains(t, tempRendered.HTML, emailOptionalValueAttribute)
+}
+
+func TestAccountAutoBannedTemplateOmitsEmptyOptionalBlocks(t *testing.T) {
+	template, err := GetEmailTemplate(EmailTemplateEventAccountAutoBanned, i18n.LangZhCN)
+	require.NoError(t, err)
+
+	minimalRendered, err := RenderEmailTemplate(template, map[string]string{
+		"site_name":    "New API",
+		"ban_type":     "永久封禁",
+		"ban_duration": "永久",
+		"unban_at":     "",
+		"appeal_hint":  "",
+	})
+	require.NoError(t, err)
+	assert.Contains(t, minimalRendered.HTML, "永久封禁")
+	assert.Contains(t, minimalRendered.HTML, "限制时长")
+	assert.NotContains(t, minimalRendered.HTML, "预计恢复时间")
+	assert.NotContains(t, minimalRendered.HTML, "处理说明")
+	assert.NotContains(t, minimalRendered.HTML, emailOptionalValueAttribute)
+
+	fullRendered, err := RenderEmailTemplate(template, map[string]string{
+		"site_name":    "New API",
+		"ban_type":     "临时封禁",
+		"ban_duration": "4 小时",
+		"unban_at":     "2026-12-02 02:00:00",
+		"appeal_hint":  "如认为误封，请联系管理员。",
+	})
+	require.NoError(t, err)
+	assert.Contains(t, fullRendered.HTML, "预计恢复时间")
+	assert.Contains(t, fullRendered.HTML, "2026-12-02 02:00:00")
+	assert.Contains(t, fullRendered.HTML, "处理说明")
+	assert.Contains(t, fullRendered.HTML, "如认为误封，请联系管理员。")
+	assert.NotContains(t, fullRendered.HTML, emailOptionalValueAttribute)
+}
+
+func TestUserEnabledTemplateRendersLocalizedSourceAndOptionalCTA(t *testing.T) {
+	previousServerAddress := system_setting.ServerAddress
+	t.Cleanup(func() { system_setting.ServerAddress = previousServerAddress })
+
+	renderedZh, err := renderTemplatedEmail(EmailTemplateEventUserEnabled, i18n.LangZhCN, "user@example.com", map[string]string{
+		"site_name":    "New API",
+		"site_url":     "https://api.example.com",
+		"user_id":      "42",
+		"username":     "alice",
+		"display_name": "Alice",
+		"enabled_at":   "2026-12-01 23:00:00",
+		"unban_source": UnbanSourceExpired,
+	})
+	require.NoError(t, err)
+	assert.Contains(t, renderedZh.Subject, "您的账号已解封")
+	assert.Contains(t, renderedZh.HTML, "已恢复正常")
+	assert.Contains(t, renderedZh.HTML, "临时封禁到期自动恢复")
+	assert.NotContains(t, renderedZh.HTML, ">expired<")
+	assert.Contains(t, renderedZh.HTML, `href="https://api.example.com"`)
+
+	system_setting.ServerAddress = ""
+	renderedEnNoURL, err := renderTemplatedEmail(EmailTemplateEventUserEnabled, i18n.LangEn, "user@example.com", map[string]string{
+		"site_name":    "New API",
+		"site_url":     "",
+		"user_id":      "42",
+		"username":     "alice",
+		"display_name": "Alice",
+		"enabled_at":   "2026-12-01 23:00:00",
+		"unban_source": UnbanSourceRisk,
+	})
+	require.NoError(t, err)
+	assert.Contains(t, renderedEnNoURL.Subject, "Your account has been restored")
+	assert.Contains(t, renderedEnNoURL.HTML, "Restriction lifted by risk review")
+	assert.NotContains(t, renderedEnNoURL.HTML, "Go to New API")
 }
 
 func TestAccountAutoBannedTemplateIsNoticeOnly(t *testing.T) {

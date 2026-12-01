@@ -28,10 +28,18 @@ type SubscriptionCompletedEvent struct {
 	SubscriptionSource string
 }
 
+type UserBanRestoredEvent struct {
+	UserId      int
+	Username    string
+	DisplayName string
+	RestoredAt  int64
+}
+
 var (
 	notificationHooksMu       sync.RWMutex
 	topUpCompletedHook        func(TopUpCompletedEvent)
 	subscriptionCompletedHook func(SubscriptionCompletedEvent)
+	userBanRestoredHook       func(UserBanRestoredEvent)
 )
 
 func SetTopUpCompletedHook(hook func(TopUpCompletedEvent)) {
@@ -46,6 +54,12 @@ func SetSubscriptionCompletedHook(hook func(SubscriptionCompletedEvent)) {
 	subscriptionCompletedHook = hook
 }
 
+func SetUserBanRestoredHook(hook func(UserBanRestoredEvent)) {
+	notificationHooksMu.Lock()
+	defer notificationHooksMu.Unlock()
+	userBanRestoredHook = hook
+}
+
 func emitTopUpCompleted(event TopUpCompletedEvent) {
 	notificationHooksMu.RLock()
 	hook := topUpCompletedHook
@@ -58,6 +72,15 @@ func emitTopUpCompleted(event TopUpCompletedEvent) {
 func emitSubscriptionCompleted(event SubscriptionCompletedEvent) {
 	notificationHooksMu.RLock()
 	hook := subscriptionCompletedHook
+	notificationHooksMu.RUnlock()
+	if hook != nil {
+		hook(event)
+	}
+}
+
+func emitUserBanRestored(event UserBanRestoredEvent) {
+	notificationHooksMu.RLock()
+	hook := userBanRestoredHook
 	notificationHooksMu.RUnlock()
 	if hook != nil {
 		hook(event)

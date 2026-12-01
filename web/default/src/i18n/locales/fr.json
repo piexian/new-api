@@ -6867,7 +6867,9 @@
     "Sign-in method": "Méthode de connexion",
     "Failure category": "Catégorie d'erreur",
     "Ban reason & details": "Motif et détails du bannissement",
-    "Failure reason": "Motif de l'échec"
+    "Failure reason": "Motif de l'échec",
+    "Account restored": "Compte restauré",
+    "Account access restricted": "Accès au compte restreint"
   },
   "Open external link?": "Ouvrir le lien externe ?",
   "This link will open in a new window. Do you want to continue?": "Ce lien s’ouvrira dans une nouvelle fenêtre. Voulez-vous continuer ?",

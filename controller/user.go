@@ -1528,6 +1528,7 @@ func ManageUser(c *gin.Context) {
 		return
 	}
 	didDisableTransition := false
+	didEnableTransition := false
 	switch req.Action {
 	case "disable":
 		disableReason := strings.TrimSpace(req.DisableReason)
@@ -1666,13 +1667,27 @@ func ManageUser(c *gin.Context) {
 			}
 		}
 	case "enable":
-		if err := model.DB.Model(&model.User{}).Where("id = ?", user.Id).Updates(map[string]any{
-			"status":         user.Status,
-			"disable_reason": user.DisableReason,
-			"disabled_until": user.DisabledUntil,
-		}).Error; err != nil {
-			common.ApiError(c, err)
+		result := model.DB.Model(&model.User{}).
+			Where("id = ? AND status = ?", user.Id, common.UserStatusDisabled).
+			Updates(map[string]any{
+				"status":         user.Status,
+				"disable_reason": user.DisableReason,
+				"disabled_until": user.DisabledUntil,
+			})
+		if result.Error != nil {
+			common.ApiError(c, result.Error)
 			return
+		}
+		didEnableTransition = result.RowsAffected > 0
+		if !didEnableTransition {
+			if err := model.DB.Model(&model.User{}).Where("id = ?", user.Id).Updates(map[string]any{
+				"status":         user.Status,
+				"disable_reason": user.DisableReason,
+				"disabled_until": user.DisabledUntil,
+			}).Error; err != nil {
+				common.ApiError(c, err)
+				return
+			}
 		}
 	case "delete":
 	default:
@@ -1702,6 +1717,9 @@ func ManageUser(c *gin.Context) {
 	})
 	if didDisableTransition {
 		service.NotifyAccountDisabled(user)
+	}
+	if didEnableTransition {
+		service.NotifyAccountEnabled(user, service.UnbanSourceAdmin)
 	}
 	clearUser := model.User{
 		Role:          user.Role,

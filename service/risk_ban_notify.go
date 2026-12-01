@@ -51,37 +51,25 @@ func formatRiskTime(ts int64) string {
 
 // banDurationText 返回封禁时长的可读描述。
 func (info RiskBanInfo) banDurationText(language string) string {
+	locale := NormalizeEmailTemplateLocale(language)
 	if info.IsPermanent {
-		switch language {
-		case i18n.LangZhCN:
-			return "永久封禁"
-		case i18n.LangZhTW:
-			return "永久停用"
+		switch locale {
+		case i18n.LangEn:
+			return "Permanent"
 		default:
-			return "永久封禁"
+			return "永久"
 		}
 	}
-	if info.DurationMinutes <= 0 {
-		return "-"
-	}
-	switch language {
-	case i18n.LangZhCN:
-		return fmt.Sprintf("%d 分钟", info.DurationMinutes)
-	case i18n.LangZhTW:
-		return fmt.Sprintf("%d 分鐘", info.DurationMinutes)
-	case i18n.LangEn:
-		return fmt.Sprintf("%d minutes", info.DurationMinutes)
-	default:
-		return fmt.Sprintf("%d 分钟", info.DurationMinutes)
-	}
+	return formatBanDurationMinutes(int64(info.DurationMinutes), locale)
 }
 
 func (info RiskBanInfo) banTypeText(language string) string {
+	locale := NormalizeEmailTemplateLocale(language)
 	banType := "临时封禁"
 	if info.IsPermanent {
 		banType = "永久封禁"
 	}
-	switch language {
+	switch locale {
 	case i18n.LangZhTW:
 		banType = "暫時停用"
 		if info.IsPermanent {
@@ -99,39 +87,44 @@ func (info RiskBanInfo) banTypeText(language string) string {
 // toUserEmailVariables only exposes fields users need to understand the
 // restriction. Detailed risk context remains available to administrators.
 func (info RiskBanInfo) toUserEmailVariables(language string) map[string]string {
+	unbanAt := ""
+	if !info.IsPermanent && info.UnbanAt > 0 {
+		unbanAt = formatRiskTime(info.UnbanAt)
+	}
 	return map[string]string{
 		"ban_type":     info.banTypeText(language),
 		"ban_duration": info.banDurationText(language),
-		"unban_at":     formatRiskTime(info.UnbanAt),
+		"unban_at":     unbanAt,
 		"appeal_hint":  strings.TrimSpace(info.AppealHint),
 	}
 }
 
 func (info RiskBanInfo) userNotification(language string) (string, string) {
+	locale := NormalizeEmailTemplateLocale(language)
 	var subject, content string
-	switch language {
+	switch locale {
 	case i18n.LangZhCN:
 		subject = fmt.Sprintf("[%s] 账号访问受限通知", common.SystemName)
-		content = fmt.Sprintf("您的账号访问已受到限制。限制类型：%s；限制时长：%s。", info.banTypeText(language), info.banDurationText(language))
-		if info.UnbanAt > 0 {
+		content = fmt.Sprintf("您的账号访问已受到限制。限制类型：%s；限制时长：%s。", info.banTypeText(locale), info.banDurationText(locale))
+		if !info.IsPermanent && info.UnbanAt > 0 {
 			content += fmt.Sprintf("预计恢复时间：%s。", formatRiskTime(info.UnbanAt))
 		}
 	case i18n.LangZhTW:
 		subject = fmt.Sprintf("[%s] 帳號存取受限通知", common.SystemName)
-		content = fmt.Sprintf("您的帳號存取已受到限制。限制類型：%s；限制時長：%s。", info.banTypeText(language), info.banDurationText(language))
-		if info.UnbanAt > 0 {
+		content = fmt.Sprintf("您的帳號存取已受到限制。限制類型：%s；限制時長：%s。", info.banTypeText(locale), info.banDurationText(locale))
+		if !info.IsPermanent && info.UnbanAt > 0 {
 			content += fmt.Sprintf("預計恢復時間：%s。", formatRiskTime(info.UnbanAt))
 		}
 	case i18n.LangEn:
 		subject = fmt.Sprintf("[%s] Account access restriction notice", common.SystemName)
-		content = fmt.Sprintf("Access to your account has been restricted. Restriction type: %s. Duration: %s.", info.banTypeText(language), info.banDurationText(language))
-		if info.UnbanAt > 0 {
+		content = fmt.Sprintf("Access to your account has been restricted. Restriction type: %s. Duration: %s.", info.banTypeText(locale), info.banDurationText(locale))
+		if !info.IsPermanent && info.UnbanAt > 0 {
 			content += fmt.Sprintf(" Expected restoration time: %s.", formatRiskTime(info.UnbanAt))
 		}
 	default:
 		subject = fmt.Sprintf("[%s] 账号访问受限通知", common.SystemName)
-		content = fmt.Sprintf("您的账号访问已受到限制。限制类型：%s；限制时长：%s。", info.banTypeText(language), info.banDurationText(language))
-		if info.UnbanAt > 0 {
+		content = fmt.Sprintf("您的账号访问已受到限制。限制类型：%s；限制时长：%s。", info.banTypeText(locale), info.banDurationText(locale))
+		if !info.IsPermanent && info.UnbanAt > 0 {
 			content += fmt.Sprintf("预计恢复时间：%s。", formatRiskTime(info.UnbanAt))
 		}
 	}

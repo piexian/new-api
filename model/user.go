@@ -551,6 +551,12 @@ func (user *User) RestoreExpiredUserBan() (bool, error) {
 	if err := InvalidateUserTokensCache(user.Id); err != nil {
 		common.SysLog(fmt.Sprintf("failed to invalidate restored user tokens cache for user %d: %s", user.Id, err.Error()))
 	}
+	emitUserBanRestored(UserBanRestoredEvent{
+		UserId:      user.Id,
+		Username:    user.Username,
+		DisplayName: user.DisplayName,
+		RestoredAt:  common.GetTimestamp(),
+	})
 	return true, nil
 }
 

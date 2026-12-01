@@ -5422,7 +5422,10 @@
     "Passkey 登录失败，请重试": "Échec de la connexion par Passkey, veuillez réessayer",
     "已取消 Passkey 登录": "Connexion par Passkey annulée",
     "备用码必须是8位": "Le code de secours doit contenir 8 caractères",
-    "验证码必须是6位数字": "Le code de vérification doit contenir 6 chiffres"
+    "验证码必须是6位数字": "Le code de vérification doit contenir 6 chiffres",
+    "Account disabled": "Compte désactivé",
+    "Account restored": "Compte restauré",
+    "Account access restricted": "Accès au compte restreint"
   },
   "RPM/并发": "RPM / Concurrence",
   "[\"vip\", \"svip\"]": "[\"vip\", \"svip\"]",

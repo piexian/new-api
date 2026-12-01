@@ -5406,7 +5406,10 @@
     "Passkey 登录失败，请重试": "Passkey 登入失敗，請重試",
     "已取消 Passkey 登录": "已取消 Passkey 登入",
     "备用码必须是8位": "備用碼必須為 8 位",
-    "验证码必须是6位数字": "驗證碼必須為 6 位數字"
+    "验证码必须是6位数字": "驗證碼必須為 6 位數字",
+    "Account disabled": "帳號已被停用",
+    "Account restored": "帳號已恢復使用",
+    "Account access restricted": "帳號存取已受限"
   },
   "RPM/并发": "RPM/並發",
   "[\"vip\", \"svip\"]": "[\"vip\", \"svip\"]",

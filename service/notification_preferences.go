@@ -14,7 +14,7 @@ func notificationEventCategory(event string) string {
 		return "topup"
 	case EmailTemplateEventSubscriptionSucceeded, EmailTemplateEventSubscriptionExpired, EmailTemplateEventSubscriptionResetQuota:
 		return "subscription"
-	case EmailTemplateEventUserDisabled, EmailTemplateEventAccountAutoBanned:
+	case EmailTemplateEventUserDisabled, EmailTemplateEventUserEnabled, EmailTemplateEventAccountAutoBanned:
 		return "security"
 	case EmailTemplateEventChannelModelUpdates:
 		return "upstream"

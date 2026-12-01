@@ -6867,7 +6867,9 @@
     "Sign-in method": "登录方式",
     "Failure category": "失败类别",
     "Ban reason & details": "封禁原因与详情",
-    "Failure reason": "失败原因"
+    "Failure reason": "失败原因",
+    "Account restored": "账号已解封",
+    "Account access restricted": "账号访问已受限"
   },
   "Open external link?": "打开外部链接？",
   "This link will open in a new window. Do you want to continue?": "此链接将在新窗口中打开。是否继续？",

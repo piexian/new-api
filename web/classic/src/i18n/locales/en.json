@@ -5524,7 +5524,10 @@
     "Passkey 登录失败，请重试": "Passkey sign-in failed, please try again",
     "已取消 Passkey 登录": "Passkey sign-in was cancelled",
     "备用码必须是8位": "Backup code must be 8 characters",
-    "验证码必须是6位数字": "Verification code must be 6 digits"
+    "验证码必须是6位数字": "Verification code must be 6 digits",
+    "Account disabled": "Account disabled",
+    "Account restored": "Account restored",
+    "Account access restricted": "Account access restricted"
   },
   "RPM/并发": "RPM / Concurrency",
   "[\"vip\", \"svip\"]": "[\"vip\", \"svip\"]",

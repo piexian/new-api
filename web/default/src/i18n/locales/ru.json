@@ -6867,7 +6867,9 @@
     "Sign-in method": "Способ входа",
     "Failure category": "Категория ошибки",
     "Ban reason & details": "Причина и подробности блокировки",
-    "Failure reason": "Причина ошибки"
+    "Failure reason": "Причина ошибки",
+    "Account restored": "Аккаунт восстановлен",
+    "Account access restricted": "Доступ к аккаунту ограничен"
   },
   "Open external link?": "Открыть внешнюю ссылку?",
   "This link will open in a new window. Do you want to continue?": "Ссылка откроется в новом окне. Продолжить?",

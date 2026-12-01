@@ -603,6 +603,8 @@ export const STATIC_I18N_KEYS = [
   'User not found',
   'Invalid credentials',
   'Account disabled',
+  'Account restored',
+  'Account access restricted',
   'Password login disabled',
   'Email repair required',
   'Two-factor authentication required',

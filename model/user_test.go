@@ -2,6 +2,7 @@ package model
 
 import (
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/require"
@@ -117,4 +118,50 @@ func TestSearchUsersCombinesKeywordGroupStatusAndRoleFilters(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(1), total)
 	require.Equal(t, []string{"alice-admin"}, collectSearchUsernames(users))
+}
+
+func TestRestoreExpiredUserBanEmitsHookOnce(t *testing.T) {
+	truncateTables(t)
+	initCol()
+
+	notificationHooksMu.RLock()
+	previousHook := userBanRestoredHook
+	notificationHooksMu.RUnlock()
+
+	var events []UserBanRestoredEvent
+	SetUserBanRestoredHook(func(event UserBanRestoredEvent) {
+		events = append(events, event)
+	})
+	t.Cleanup(func() {
+		SetUserBanRestoredHook(previousHook)
+	})
+
+	user := &User{
+		Username:      "expired-ban-user",
+		DisplayName:   "Expired Ban User",
+		Email:         "expired@example.com",
+		Group:         "default",
+		Status:        common.UserStatusDisabled,
+		DisableReason: "temporary restriction",
+		DisabledUntil: time.Now().Add(-time.Minute).Unix(),
+		Role:          common.RoleCommonUser,
+	}
+	insertSearchUserForTest(t, user)
+
+	restored, err := user.RestoreExpiredUserBan()
+	require.NoError(t, err)
+	require.True(t, restored)
+	require.Equal(t, common.UserStatusEnabled, user.Status)
+	require.Empty(t, user.DisableReason)
+	require.Zero(t, user.DisabledUntil)
+	require.Len(t, events, 1)
+	require.Equal(t, user.Id, events[0].UserId)
+	require.Equal(t, user.Username, events[0].Username)
+	require.Equal(t, user.DisplayName, events[0].DisplayName)
+	require.Greater(t, events[0].RestoredAt, int64(0))
+
+	restoredAgain, err := user.RestoreExpiredUserBan()
+	require.NoError(t, err)
+	require.False(t, restoredAgain)
+	require.Len(t, events, 1)
 }

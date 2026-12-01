@@ -6867,7 +6867,9 @@
     "Sign-in method": "ログイン方法",
     "Failure category": "失敗の分類",
     "Ban reason & details": "停止の理由と詳細",
-    "Failure reason": "失敗の理由"
+    "Failure reason": "失敗の理由",
+    "Account restored": "アカウントが復旧しました",
+    "Account access restricted": "アカウントのアクセスが制限されました"
   },
   "Open external link?": "外部リンクを開きますか？",
   "This link will open in a new window. Do you want to continue?": "このリンクは新しいウィンドウで開きます。続行しますか？",
