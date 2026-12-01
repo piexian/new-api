@@ -26,7 +26,7 @@ import React, {
 } from 'react';
 import {
   Button,
-  Input,
+  Select,
   InputNumber,
   Typography,
   Popconfirm,
@@ -96,7 +96,12 @@ function serializeRows(rows, mode) {
   return JSON.stringify(obj, null, 2);
 }
 
-export default function GroupLimitEditor({ value, onChange, mode = 'rate' }) {
+export default function GroupLimitEditor({
+  value,
+  onChange,
+  mode = 'rate',
+  groupNames = [],
+}) {
   const { t } = useTranslation();
   const isConcurrency = mode === 'concurrency';
 
@@ -140,21 +145,12 @@ export default function GroupLimitEditor({ value, onChange, mode = 'rate' }) {
   );
 
   const addRow = useCallback(() => {
-    emitAndSet((rows) => {
-      const existingNames = new Set(rows.map((r) => r.name));
-      let counter = 1;
-      let newName = `group_${counter}`;
-      while (existingNames.has(newName)) {
-        counter++;
-        newName = `group_${counter}`;
-      }
-      return [
-        ...rows,
-        isConcurrency
-          ? { _id: uid(), name: newName, maxConcurrent: 0 }
-          : { _id: uid(), name: newName, maxRequests: 0, maxSuccess: 1 },
-      ];
-    });
+    emitAndSet((rows) => [
+      ...rows,
+      isConcurrency
+        ? { _id: uid(), name: '', maxConcurrent: 0 }
+        : { _id: uid(), name: '', maxRequests: 0, maxSuccess: 1 },
+    ]);
   }, [emitAndSet, isConcurrency]);
 
   const removeRow = useCallback(
@@ -172,7 +168,20 @@ export default function GroupLimitEditor({ value, onChange, mode = 'rate' }) {
     return new Set(Object.keys(counts).filter((k) => counts[k] > 1));
   }, [parsed.rows]);
 
-  // 通过 ref 让列渲染函数读到最新重复集合，避免 columns 每次击键重建导致光标重置
+  const hasEmptyRow = useMemo(
+    () => parsed.rows.some((r) => !r.name),
+    [parsed.rows],
+  );
+
+  const hasUnconfiguredGroup = useMemo(() => {
+    if (groupNames.length === 0) return false;
+    const configured = new Set(parsed.rows.map((r) => r.name).filter(Boolean));
+    return groupNames.some((name) => !configured.has(name));
+  }, [groupNames, parsed.rows]);
+
+  // 通过 ref 让列渲染函数读到最新行与重复集合，避免 columns 每次击键重建导致光标重置
+  const rowsRef = useRef(parsed.rows);
+  rowsRef.current = parsed.rows;
   const duplicateNamesRef = useRef(duplicateNames);
   duplicateNamesRef.current = duplicateNames;
 
@@ -288,16 +297,41 @@ export default function GroupLimitEditor({ value, onChange, mode = 'rate' }) {
         dataIndex: 'name',
         key: 'name',
         width: 180,
-        render: (_, record) => (
-          <Input
-            size='small'
-            value={record.name}
-            status={
-              duplicateNamesRef.current.has(record.name) ? 'warning' : undefined
-            }
-            onChange={(v) => updateRow(record._id, 'name', v)}
-          />
-        ),
+        render: (_, record) => {
+          const usedByOthers = new Set(
+            rowsRef.current
+              .filter((r) => r._id !== record._id && r.name)
+              .map((r) => r.name),
+          );
+          const options = [];
+          if (record.name && !groupNames.includes(record.name)) {
+            options.push({ value: record.name, label: record.name });
+          }
+          groupNames.forEach((name) => {
+            options.push({
+              value: name,
+              label: name,
+              disabled: usedByOthers.has(name),
+            });
+          });
+          return (
+            <Select
+              size='small'
+              filter
+              value={record.name || undefined}
+              placeholder={t('选择分组')}
+              optionList={options}
+              status={
+                duplicateNamesRef.current.has(record.name)
+                  ? 'warning'
+                  : undefined
+              }
+              style={{ width: '100%' }}
+              position='bottomLeft'
+              onChange={(v) => updateRow(record._id, 'name', v || '')}
+            />
+          );
+        },
       },
       ...valueColumns,
       {
@@ -320,7 +354,7 @@ export default function GroupLimitEditor({ value, onChange, mode = 'rate' }) {
         ),
       },
     ];
-  }, [t, isConcurrency, updateRow, removeRow]);
+  }, [t, isConcurrency, groupNames, updateRow, removeRow]);
 
   if (!parsed.valid) {
     return (
@@ -344,7 +378,12 @@ export default function GroupLimitEditor({ value, onChange, mode = 'rate' }) {
         empty={<Text type='tertiary'>{t('暂无配置，点击下方按钮添加')}</Text>}
       />
       <div className='mt-3 flex justify-center'>
-        <Button icon={<IconPlus />} theme='outline' onClick={addRow}>
+        <Button
+          icon={<IconPlus />}
+          theme='outline'
+          disabled={hasEmptyRow || !hasUnconfiguredGroup}
+          onClick={addRow}
+        >
           {t('添加分组')}
         </Button>
       </div>

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -24,6 +25,7 @@ import { StaticDataTable } from '@/components/data-table/static/static-data-tabl
 import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { getGroups } from '@/features/users/api'
 
 import { safeJsonParseWithValidation } from '../utils/json-parser'
 import { isObjectRecord } from '../utils/json-validators'
@@ -50,6 +52,21 @@ export function RateLimitVisualEditor({
   const [searchText, setSearchText] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editData, setEditData] = useState<RateLimitEntry | null>(null)
+
+  const { data: groupsData } = useQuery({
+    queryKey: ['groups'],
+    queryFn: getGroups,
+    staleTime: 5 * 60 * 1000,
+  })
+
+  const groupOptions = useMemo(() => {
+    const raw = Array.isArray(groupsData?.data) ? groupsData.data : []
+    return [...raw].sort((a, b) => {
+      if (a === 'default') return -1
+      if (b === 'default') return 1
+      return a.localeCompare(b)
+    })
+  }, [groupsData?.data])
 
   const rateLimits = useMemo(() => {
     if (!value || value.trim() === '') return []
@@ -91,6 +108,16 @@ export function RateLimitVisualEditor({
       limit.groupName.toLowerCase().includes(lowerSearch)
     )
   }, [rateLimits, searchText])
+
+  const configuredGroups = useMemo(
+    () => rateLimits.map((limit) => limit.groupName),
+    [rateLimits]
+  )
+
+  const hasAvailableGroup = useMemo(() => {
+    const configured = new Set(configuredGroups)
+    return groupOptions.some((name) => !configured.has(name))
+  }, [groupOptions, configuredGroups])
 
   const handleSave = (data: RateLimitEntryData) => {
     const parsed = safeJsonParseWithValidation<Record<string, unknown>>(value, {
@@ -143,7 +170,7 @@ export function RateLimitVisualEditor({
             className='pl-9'
           />
         </div>
-        <Button onClick={handleAdd}>
+        <Button type='button' disabled={!hasAvailableGroup} onClick={handleAdd}>
           <Plus className='mr-2 h-4 w-4' />
           {t('Add group')}
         </Button>
@@ -238,6 +265,8 @@ export function RateLimitVisualEditor({
         onSave={handleSave}
         editData={editData}
         mode={mode}
+        groupOptions={groupOptions}
+        configuredGroups={configuredGroups}
       />
     </div>
   )

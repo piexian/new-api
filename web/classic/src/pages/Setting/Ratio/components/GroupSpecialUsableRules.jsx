@@ -111,6 +111,7 @@ const OP_TAG_MAP = {
 function UsableGroupSection({
   groupName,
   items,
+  groupOptions,
   opOptions,
   onUpdate,
   onRemove,
@@ -193,12 +194,23 @@ function UsableGroupSection({
                   );
                 }}
               />
-              <Input
+              <Select
                 size='small'
-                value={rule.targetGroup}
-                placeholder={t('分组名称')}
-                onChange={(v) => onUpdate(rule._id, 'targetGroup', v)}
+                filter
+                value={rule.targetGroup || undefined}
+                placeholder={t('选择分组')}
+                optionList={
+                  rule.targetGroup &&
+                  !groupOptions.some((o) => o.value === rule.targetGroup)
+                    ? [
+                        { value: rule.targetGroup, label: rule.targetGroup },
+                        ...groupOptions,
+                      ]
+                    : groupOptions
+                }
+                onChange={(v) => onUpdate(rule._id, 'targetGroup', v || '')}
                 style={{ flex: 1 }}
+                position='bottomLeft'
               />
               {rule.op !== OP_REMOVE ? (
                 <Input
@@ -345,7 +357,6 @@ export default function GroupSpecialUsableRules({
           <Select
             size='small'
             filter
-            allowCreate
             placeholder={t('选择用户分组')}
             optionList={groupOptions}
             value={newGroupName || undefined}
@@ -368,6 +379,7 @@ export default function GroupSpecialUsableRules({
           key={group.name}
           groupName={group.name}
           items={group.items}
+          groupOptions={groupOptions}
           opOptions={opOptions}
           onUpdate={updateRule}
           onRemove={removeRule}
@@ -379,7 +391,6 @@ export default function GroupSpecialUsableRules({
         <Select
           size='small'
           filter
-          allowCreate
           placeholder={t('选择用户分组')}
           optionList={groupOptions}
           value={newGroupName || undefined}

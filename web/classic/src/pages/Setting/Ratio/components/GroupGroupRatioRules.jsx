@@ -141,10 +141,17 @@ function GroupSection({
                 filter
                 value={rule.usingGroup || undefined}
                 placeholder={t('选择使用分组')}
-                optionList={groupOptions}
-                onChange={(v) => onUpdate(rule._id, 'usingGroup', v)}
+                optionList={
+                  rule.usingGroup &&
+                  !groupOptions.some((o) => o.value === rule.usingGroup)
+                    ? [
+                        { value: rule.usingGroup, label: rule.usingGroup },
+                        ...groupOptions,
+                      ]
+                    : groupOptions
+                }
+                onChange={(v) => onUpdate(rule._id, 'usingGroup', v || '')}
                 style={{ flex: 1 }}
-                allowCreate
                 position='bottomLeft'
               />
               <InputNumber
@@ -271,7 +278,6 @@ export default function GroupGroupRatioRules({
           <Select
             size='small'
             filter
-            allowCreate
             placeholder={t('选择用户分组')}
             optionList={groupOptions}
             value={newGroupName || undefined}
@@ -305,7 +311,6 @@ export default function GroupGroupRatioRules({
         <Select
           size='small'
           filter
-          allowCreate
           placeholder={t('选择用户分组')}
           optionList={groupOptions}
           value={newGroupName || undefined}

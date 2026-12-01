@@ -46,6 +46,27 @@ export default function RequestRateLimit(props) {
   const [inputsRow, setInputsRow] = useState(inputs);
   const [useVisualRate, setUseVisualRate] = useState(true);
   const [useVisualConcurrency, setUseVisualConcurrency] = useState(true);
+  const [groupNames, setGroupNames] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    API.get('/api/group/')
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.data?.success && Array.isArray(res.data.data)) {
+          const sorted = [...res.data.data].sort((a, b) => {
+            if (a === 'default') return -1;
+            if (b === 'default') return 1;
+            return a.localeCompare(b);
+          });
+          setGroupNames(sorted);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   function onSubmit() {
     const updateArray = compareObjects(inputs, inputsRow);
     if (!updateArray.length) return showWarning(t('你似乎并没有修改什么'));
@@ -206,6 +227,7 @@ export default function RequestRateLimit(props) {
                   <GroupLimitEditor
                     mode='rate'
                     value={inputs.ModelRequestRateLimitGroup}
+                    groupNames={groupNames}
                     onChange={(value) =>
                       setInputs({
                         ...inputs,
@@ -295,6 +317,7 @@ export default function RequestRateLimit(props) {
                   <GroupLimitEditor
                     mode='concurrency'
                     value={inputs.UserGroupConcurrencyLimit}
+                    groupNames={groupNames}
                     onChange={(value) =>
                       setInputs({ ...inputs, UserGroupConcurrencyLimit: value })
                     }

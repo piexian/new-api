@@ -387,9 +387,16 @@ const EditUserModal = (props) => {
                           field='group'
                           label={t('分组')}
                           placeholder={t('请选择分组')}
-                          optionList={groupOptions}
-                          allowAdditions
-                          search
+                          optionList={
+                            inputs.group &&
+                            !groupOptions.some((o) => o.value === inputs.group)
+                              ? [
+                                  { value: inputs.group, label: inputs.group },
+                                  ...groupOptions,
+                                ]
+                              : groupOptions
+                          }
+                          filter
                           rules={[{ required: true, message: t('请选择分组') }]}
                         />
                       </Col>

@@ -115,10 +115,13 @@ export default function AutoGroupList({ value, groupNames = [], onChange }) {
               filter
               value={item.name || undefined}
               placeholder={t('选择分组')}
-              optionList={groupOptions}
-              onChange={(v) => updateItem(item._id, v)}
+              optionList={
+                item.name && !groupOptions.some((o) => o.value === item.name)
+                  ? [{ value: item.name, label: item.name }, ...groupOptions]
+                  : groupOptions
+              }
+              onChange={(v) => updateItem(item._id, v || '')}
               style={{ flex: 1 }}
-              allowCreate
               position='bottomLeft'
             />
             <Button

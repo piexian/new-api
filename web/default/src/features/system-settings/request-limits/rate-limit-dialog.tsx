@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
@@ -34,6 +34,14 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 const rateLimitDialogSchema = z.object({
   groupName: z.string().min(1, 'Group name is required'),
@@ -78,6 +86,8 @@ type RateLimitDialogProps = {
   onSave: (data: RateLimitEntryData) => void
   editData?: RateLimitEntryData | null
   mode?: RateLimitEditorMode
+  groupOptions?: string[]
+  configuredGroups?: string[]
 }
 
 export function RateLimitDialog({
@@ -86,12 +96,25 @@ export function RateLimitDialog({
   onSave,
   editData,
   mode = 'rate',
+  groupOptions = [],
+  configuredGroups = [],
 }: RateLimitDialogProps) {
   const { t } = useTranslation()
   const isEditMode = !!editData
   const isConcurrency = mode === 'concurrency'
   // 同一页面可能同时挂载速率与并发两个弹窗，表单 id 需按模式区分
   const formId = `rate-limit-form-${mode}`
+
+  const selectableGroups = useMemo(() => {
+    if (isEditMode && editData?.groupName) {
+      if (groupOptions.includes(editData.groupName)) {
+        return groupOptions
+      }
+      return [editData.groupName, ...groupOptions]
+    }
+    const configured = new Set(configuredGroups)
+    return groupOptions.filter((name) => !configured.has(name))
+  }, [isEditMode, editData?.groupName, groupOptions, configuredGroups])
 
   const form = useForm<RateLimitDialogFormValues>({
     resolver: zodResolver(
@@ -177,17 +200,38 @@ export function RateLimitDialog({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t('Group Name')}</FormLabel>
-                <FormControl>
-                  <Input
-                    placeholder={t('e.g., default, vip, premium')}
-                    {...field}
-                    disabled={isEditMode}
-                  />
-                </FormControl>
+                <Select
+                  items={selectableGroups.map((group) => ({
+                    value: group,
+                    label: group,
+                  }))}
+                  value={field.value || null}
+                  onValueChange={(val) => {
+                    if (typeof val === 'string') {
+                      field.onChange(val)
+                    }
+                  }}
+                  disabled={isEditMode}
+                >
+                  <FormControl>
+                    <SelectTrigger className='w-full'>
+                      <SelectValue placeholder={t('Select a group')} />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      {selectableGroups.map((group) => (
+                        <SelectItem key={group} value={group}>
+                          {group}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
                 <FormDescription>
                   {isEditMode
                     ? t('Group name cannot be changed when editing.')
-                    : t('Unique identifier for this group.')}
+                    : t('Select a group')}
                 </FormDescription>
                 <FormMessage />
               </FormItem>
