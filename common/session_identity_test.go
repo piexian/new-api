@@ -34,7 +34,7 @@ func TestRequestSessionIdentityClients(t *testing.T) {
 		{"pi openrouter", map[string]string{"x-session-id": "pi"}, "", "pi", "", "header:x-session-id"},
 		{"pi cache only", map[string]string{"x-session-affinity": "pi-cache", "x-client-request-id": "request"}, "", "", "pi-cache", ""},
 		{"cache body only", nil, `{"prompt_cache_key":"only-cache"}`, "", "only-cache", ""},
-		{"irrelevant ids", map[string]string{"x-client-request-id": "request", "thread-id": "thread", "x-parent-session-id": "parent"}, `{"metadata":{"user_id":"account"},"previous_response_id":"resp_1"}`, "", "", ""},
+		{"irrelevant ids", map[string]string{"x-client-request-id": "request", "x-request-id": "req-1", "x-conversation-request-id": "conv-req-1"}, `{"metadata":{"user_id":"account"},"user":"tenant-fixed","previous_response_id":"resp_1"}`, "", "", ""},
 		{"non-string", nil, `{"prompt_cache_key":123,"metadata":{"user_id":{"session_id":"object"}}}`, "", "", ""},
 		{"invalid body", map[string]string{"session_id": "still-valid"}, `{bad`, "still-valid", "", "header:session_id"},
 		{"priority", map[string]string{"x-opencode-session-id": "first", "x-deepseek-harness-session-id": "second", "session-id": "third"}, `{"metadata":{"user_id":"{\"session_id\":\"body\"}"}}`, "first", "", "header:x-opencode-session-id"},
@@ -187,6 +187,175 @@ func TestRequestSessionIdentityKimiHarnessAstrBot(t *testing.T) {
 			name:    "old AstrBot without a conversation header remains unprovided",
 			headers: map[string]string{"User-Agent": "astrbot/4.28.2", "X-AstrBot-Desktop-Session": "dashboard-login"},
 			body:    `{"messages":[],"user":"account"}`,
+		},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			headers := http.Header{}
+			for name, value := range tt.headers {
+				headers.Set(name, value)
+			}
+			require.Equal(t, tt.want, ExtractRequestSessionIdentity(headers, []byte(tt.body)))
+		})
+	}
+}
+
+func TestRequestSessionIdentityExtendedSourcesAndGuards(t *testing.T) {
+	cases := []struct {
+		name    string
+		headers map[string]string
+		body    string
+		want    RequestSessionIdentity
+	}{
+		{
+			name:    "x-opencode-parent-session-id with opencode x-session-id affinity",
+			headers: map[string]string{"x-opencode-parent-session-id": "ses_parent", "x-session-id": "ses_root"},
+			want:    RequestSessionIdentity{SessionID: "ses_parent", SessionSource: "header:x-opencode-parent-session-id", CacheKey: "ses_root", CacheSource: "header:x-session-id"},
+		},
+		{
+			name:    "x-parent-session-id header",
+			headers: map[string]string{"x-parent-session-id": "parent-1"},
+			want:    RequestSessionIdentity{SessionID: "parent-1", SessionSource: "header:x-parent-session-id"},
+		},
+		{
+			name:    "x-omp-session-id header",
+			headers: map[string]string{"x-omp-session-id": "omp-1"},
+			want:    RequestSessionIdentity{SessionID: "omp-1", SessionSource: "header:x-omp-session-id"},
+		},
+		{
+			name:    "x-grok-conv-id header",
+			headers: map[string]string{"x-grok-conv-id": "grok-conv-1"},
+			want:    RequestSessionIdentity{SessionID: "grok-conv-1", SessionSource: "header:x-grok-conv-id"},
+		},
+		{
+			name:    "x-amp-thread-id header",
+			headers: map[string]string{"x-amp-thread-id": "amp-thread-1"},
+			want:    RequestSessionIdentity{SessionID: "amp-thread-1", SessionSource: "header:x-amp-thread-id"},
+		},
+		{
+			name:    "x-litellm-session-id header",
+			headers: map[string]string{"x-litellm-session-id": "litellm-1"},
+			want:    RequestSessionIdentity{SessionID: "litellm-1", SessionSource: "header:x-litellm-session-id"},
+		},
+		{
+			name:    "x-conversation-id header",
+			headers: map[string]string{"x-conversation-id": "xconv-1"},
+			want:    RequestSessionIdentity{SessionID: "xconv-1", SessionSource: "header:x-conversation-id"},
+		},
+		{
+			name:    "conversation-id header",
+			headers: map[string]string{"conversation-id": "conv-dash"},
+			want:    RequestSessionIdentity{SessionID: "conv-dash", SessionSource: "header:conversation-id"},
+		},
+		{
+			name:    "conversation_id header",
+			headers: map[string]string{"conversation_id": "conv-under"},
+			want:    RequestSessionIdentity{SessionID: "conv-under", SessionSource: "header:conversation_id"},
+		},
+		{
+			name:    "x-thread-id header",
+			headers: map[string]string{"x-thread-id": "xthread-1"},
+			want:    RequestSessionIdentity{SessionID: "xthread-1", SessionSource: "header:x-thread-id"},
+		},
+		{
+			name:    "thread-id header",
+			headers: map[string]string{"thread-id": "thread-1"},
+			want:    RequestSessionIdentity{SessionID: "thread-1", SessionSource: "header:thread-id"},
+		},
+		{
+			name:    "x-codex-turn-metadata session_id wins over thread_id",
+			headers: map[string]string{"x-codex-turn-metadata": `{"session_id":"codex-sess","thread_id":"codex-thread"}`},
+			want:    RequestSessionIdentity{SessionID: "codex-sess", SessionSource: "header:x-codex-turn-metadata.session_id"},
+		},
+		{
+			name:    "x-codex-turn-metadata falls back to thread_id",
+			headers: map[string]string{"x-codex-turn-metadata": `{"session_id":"","thread_id":"codex-thread"}`},
+			want:    RequestSessionIdentity{SessionID: "codex-thread", SessionSource: "header:x-codex-turn-metadata.thread_id"},
+		},
+		{
+			name:    "x-codex-turn-metadata rejects invalid json and non-string fields",
+			headers: map[string]string{"x-codex-turn-metadata": `not-json`},
+		},
+		{
+			name:    "x-codex-turn-metadata rejects non-object json",
+			headers: map[string]string{"x-codex-turn-metadata": `"raw-string"`},
+		},
+		{
+			name:    "x-codex-turn-metadata rejects numeric session_id",
+			headers: map[string]string{"x-codex-turn-metadata": `{"session_id":123,"thread_id":true}`},
+		},
+		{
+			name: "body litellm_session_id",
+			body: `{"litellm_session_id":"body-litellm"}`,
+			want: RequestSessionIdentity{SessionID: "body-litellm", SessionSource: "body:litellm_session_id"},
+		},
+		{
+			name: "body metadata.session_id",
+			body: `{"metadata":{"session_id":"body-meta-sess"}}`,
+			want: RequestSessionIdentity{SessionID: "body-meta-sess", SessionSource: "body:metadata.session_id"},
+		},
+		{
+			name: "body session_id",
+			body: `{"session_id":"body-sess-under"}`,
+			want: RequestSessionIdentity{SessionID: "body-sess-under", SessionSource: "body:session_id"},
+		},
+		{
+			name: "body sessionId",
+			body: `{"sessionId":"body-sess-camel"}`,
+			want: RequestSessionIdentity{SessionID: "body-sess-camel", SessionSource: "body:sessionId"},
+		},
+		{
+			name: "body conversation_id",
+			body: `{"conversation_id":"body-conv-id"}`,
+			want: RequestSessionIdentity{SessionID: "body-conv-id", SessionSource: "body:conversation_id"},
+		},
+		{
+			name: "body conversation string",
+			body: `{"conversation":"conv_str_1"}`,
+			want: RequestSessionIdentity{SessionID: "conv_str_1", SessionSource: "body:conversation"},
+		},
+		{
+			name: "body conversation object id",
+			body: `{"conversation":{"id":"conv_obj_1"}}`,
+			want: RequestSessionIdentity{SessionID: "conv_obj_1", SessionSource: "body:conversation.id"},
+		},
+		{
+			name: "body cachedContent",
+			body: `{"cachedContent":"cachedContents/gem-camel-1"}`,
+			want: RequestSessionIdentity{CacheKey: "cachedContents/gem-camel-1", CacheSource: "body:cachedContent"},
+		},
+		{
+			name: "body cached_content",
+			body: `{"cached_content":"cachedContents/gem-snake-1"}`,
+			want: RequestSessionIdentity{CacheKey: "cachedContents/gem-snake-1", CacheSource: "body:cached_content"},
+		},
+		{
+			name: "body extra_body.google.cached_content",
+			body: `{"extra_body":{"google":{"cached_content":"cachedContents/gem-extra-1"}}}`,
+			want: RequestSessionIdentity{CacheKey: "cachedContents/gem-extra-1", CacheSource: "body:extra_body.google.cached_content"},
+		},
+		{
+			name:    "x-goog-request-params extracts cachedContents resource only",
+			headers: map[string]string{"x-goog-request-params": "model=models%2Fgemini-2.5-pro&cached_content=cachedContents%2Fabc_123.v1"},
+			want:    RequestSessionIdentity{CacheKey: "cachedContents/abc_123.v1", CacheSource: "header:x-goog-request-params"},
+		},
+		{
+			name:    "x-goog-request-params extracts raw cachedContents resource",
+			headers: map[string]string{"x-goog-request-params": "name=projects/p1/locations/us/cachedContents/cache-99"},
+			want:    RequestSessionIdentity{CacheKey: "cachedContents/cache-99", CacheSource: "header:x-goog-request-params"},
+		},
+		{
+			name:    "x-goog-request-params ignores model-only params",
+			headers: map[string]string{"x-goog-request-params": "model=models%2Fgemini-2.5-pro"},
+		},
+		{
+			name:    "x-goog-request-params ignores empty cachedContents suffix",
+			headers: map[string]string{"x-goog-request-params": "cached_content=cachedContents/"},
+		},
+		{
+			name:    "forbidden request IDs and body.user are never captured",
+			headers: map[string]string{"x-request-id": "req-uuid", "x-client-request-id": "client-uuid", "x-conversation-request-id": "conv-req-uuid"},
+			body:    `{"user":"shared-tenant-template","messages":[{"role":"system","content":"same prompt"}]}`,
 		},
 	}
 	for _, tt := range cases {

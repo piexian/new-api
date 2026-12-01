@@ -86,3 +86,63 @@ func TestRequestSessionCaptureClientAdaptersPreservesOriginal(t *testing.T) {
 		})
 	}
 }
+
+func TestRequestSessionCaptureUncachedGeminiJSONPreservesBody(t *testing.T) {
+	original := risk_setting.SetSessionRecordingEnabled(true)
+	t.Cleanup(func() { risk_setting.SetSessionRecordingEnabled(original) })
+
+	payload := `{"cachedContent":"cachedContents/gem-native-1","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest("POST", "/v1beta/models/gemini-2.5-pro:generateContent", strings.NewReader(payload))
+	c.Request.Header.Set("Content-Type", "application/json; charset=utf-8")
+	defer common.CleanupBodyStorage(c)
+
+	CaptureRequestSessionIdentity(c)
+	identity := c.MustGet(common.RequestSessionIdentityKey).(common.RequestSessionIdentity)
+	require.Equal(t, "cachedContents/gem-native-1", identity.CacheKey)
+	require.Equal(t, "body:cachedContent", identity.CacheSource)
+
+	forwarded, err := io.ReadAll(c.Request.Body)
+	require.NoError(t, err)
+	require.JSONEq(t, payload, string(forwarded))
+
+	var parsed map[string]interface{}
+	require.NoError(t, common.UnmarshalBodyReusable(c, &parsed))
+	require.Equal(t, "cachedContents/gem-native-1", parsed["cachedContent"])
+}
+
+func TestRequestSessionCaptureSkipsUncachedWebSocketAndMultipart(t *testing.T) {
+	original := risk_setting.SetSessionRecordingEnabled(true)
+	t.Cleanup(func() { risk_setting.SetSessionRecordingEnabled(original) })
+
+	t.Run("websocket upgrade does not read body", func(t *testing.T) {
+		bodyText := `{"session_id":"should-not-read"}`
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("POST", "/v1/realtime", strings.NewReader(bodyText))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Request.Header.Set("Upgrade", "websocket")
+
+		CaptureRequestSessionIdentity(c)
+		identity := c.MustGet(common.RequestSessionIdentityKey).(common.RequestSessionIdentity)
+		require.Empty(t, identity.SessionID)
+		_, cached := c.Get(common.KeyBodyStorage)
+		require.False(t, cached)
+		raw, err := io.ReadAll(c.Request.Body)
+		require.NoError(t, err)
+		require.Equal(t, bodyText, string(raw))
+	})
+
+	t.Run("multipart upload does not read body", func(t *testing.T) {
+		bodyText := `--bound\r\nContent-Disposition: form-data; name="file"\r\n\r\ndata\r\n--bound--`
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("POST", "/v1/audio/transcriptions", strings.NewReader(bodyText))
+		c.Request.Header.Set("Content-Type", "multipart/form-data; boundary=bound")
+
+		CaptureRequestSessionIdentity(c)
+		_, cached := c.Get(common.KeyBodyStorage)
+		require.False(t, cached)
+		raw, err := io.ReadAll(c.Request.Body)
+		require.NoError(t, err)
+		require.Equal(t, bodyText, string(raw))
+	})
+}
