@@ -352,7 +352,11 @@ func migrateLOGDB() error {
 	if err := LOG_DB.AutoMigrate(&Log{}); err != nil {
 		return err
 	}
-	return LOG_DB.AutoMigrate(&EmailLog{})
+	if err := LOG_DB.AutoMigrate(&EmailLog{}); err != nil {
+		return err
+	}
+	// 局部覆盖索引只在 PostgreSQL 日志库上创建，其他日志库保持原有迁移行为。
+	return migrateLogRiskCoverIndexes(LOG_DB)
 }
 
 func migrateClickHouseLogDB() error {
