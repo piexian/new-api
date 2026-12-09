@@ -6,12 +6,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+
+	"golang.org/x/sync/singleflight"
+	"gorm.io/gorm"
 )
 
 type MiniMaxCodeOAuthKey struct {
@@ -29,6 +35,7 @@ type MiniMaxCodeOAuthKey struct {
 	LastRefresh  string `json:"last_refresh,omitempty"`
 	Expired      string `json:"expired,omitempty"`
 	Type         string `json:"type,omitempty"`
+	AuthRequired bool   `json:"auth_required,omitempty"`
 }
 
 func ParseMiniMaxCodeOAuthKey(raw string) (*MiniMaxCodeOAuthKey, error) {
@@ -58,8 +65,55 @@ type MiniMaxCodeCredentialRefreshOptions struct {
 	ResetCaches bool
 }
 
+var (
+	miniMaxCodeCredentialRefreshGroup singleflight.Group
+	errMiniMaxCodeAuthRequired        = errors.New("minimax code credential requires reauthorization")
+)
+
+type miniMaxCodeCredentialRefreshResult struct {
+	resetCaches sync.Once
+}
+
 // RefreshMiniMaxCodeChannelCredential 刷新渠道访问令牌并回写数据库。
 func RefreshMiniMaxCodeChannelCredential(ctx context.Context, channelID int, opts MiniMaxCodeCredentialRefreshOptions) (*MiniMaxCodeOAuthKey, *model.Channel, error) {
+	_, oauthKey, err := loadMiniMaxCodeCredentialChannel(channelID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if oauthKey.AuthRequired {
+		return nil, nil, errMiniMaxCodeAuthRequired
+	}
+
+	region := normalizeMiniMaxCodeRegion(oauthKey.Region)
+	refreshToken := strings.TrimSpace(oauthKey.RefreshToken)
+	authorizationKey := miniMaxCodeCredentialAuthorizationKey(region, refreshToken)
+	shared, err, _ := miniMaxCodeCredentialRefreshGroup.Do(authorizationKey, func() (any, error) {
+		return refreshMiniMaxCodeCredentialGeneration(ctx, channelID, region, refreshToken)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	result := shared.(*miniMaxCodeCredentialRefreshResult)
+	if opts.ResetCaches {
+		result.resetCaches.Do(model.InitChannelCache)
+	}
+
+	ch, currentKey, err := loadMiniMaxCodeCredentialChannel(channelID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if currentKey.AuthRequired {
+		return nil, nil, errMiniMaxCodeAuthRequired
+	}
+	return currentKey, ch, nil
+}
+
+func miniMaxCodeCredentialAuthorizationKey(region, refreshToken string) string {
+	return normalizeMiniMaxCodeRegion(region) + "\x00" + strings.TrimSpace(refreshToken)
+}
+
+func loadMiniMaxCodeCredentialChannel(channelID int) (*model.Channel, *MiniMaxCodeOAuthKey, error) {
 	ch, err := model.GetChannelById(channelID, true)
 	if err != nil {
 		return nil, nil, err
@@ -81,49 +135,136 @@ func RefreshMiniMaxCodeChannelCredential(ctx context.Context, channelID int, opt
 	if strings.TrimSpace(oauthKey.RefreshToken) == "" {
 		return nil, nil, fmt.Errorf("refresh_token is required to refresh credential")
 	}
+	return ch, oauthKey, nil
+}
+
+func refreshMiniMaxCodeCredentialGeneration(ctx context.Context, channelID int, region, refreshToken string) (*miniMaxCodeCredentialRefreshResult, error) {
+	ch, oauthKey, err := loadMiniMaxCodeCredentialChannel(channelID)
+	if err != nil {
+		return nil, err
+	}
+	if oauthKey.AuthRequired {
+		return nil, errMiniMaxCodeAuthRequired
+	}
+	if strings.TrimSpace(oauthKey.RefreshToken) != refreshToken {
+		return &miniMaxCodeCredentialRefreshResult{}, nil
+	}
+	if normalizeMiniMaxCodeRegion(oauthKey.Region) != region {
+		return nil, errors.New("credential region changed during refresh")
+	}
 
 	refreshCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	grant, err := RefreshMiniMaxCodeToken(refreshCtx, ch.GetSetting().Proxy, oauthKey.Region, oauthKey.RefreshToken)
+	grant, err := RefreshMiniMaxCodeToken(refreshCtx, ch.GetSetting().Proxy, region, refreshToken)
 	if err != nil {
-		return nil, nil, err
+		if isMiniMaxCodeInvalidGrant(err) {
+			if _, markErr := updateMiniMaxCodeCredentialGroup(region, refreshToken, nil, 0, nil); markErr != nil {
+				return nil, errors.Join(err, fmt.Errorf("mark minimax code credential authorization required: %w", markErr))
+			}
+		}
+		return nil, err
 	}
 
+	applyMiniMaxCodeTokenGrant(oauthKey, grant, time.Now())
+	var identity *MiniMaxCodeIdentity
+	if strings.TrimSpace(oauthKey.GroupID) == "" || strings.TrimSpace(oauthKey.UserID) == "" {
+		identity = tryMiniMaxCodeIdentity(refreshCtx, ch, oauthKey)
+	}
+	if _, err := updateMiniMaxCodeCredentialGroup(region, refreshToken, grant, channelID, identity); err != nil {
+		return nil, err
+	}
+	return &miniMaxCodeCredentialRefreshResult{}, nil
+}
+
+func applyMiniMaxCodeTokenGrant(oauthKey *MiniMaxCodeOAuthKey, grant *MiniMaxCodeTokenGrant, now time.Time) {
 	oauthKey.AccessToken = grant.AccessToken
 	oauthKey.RefreshToken = grant.RefreshToken
 	oauthKey.Scope = firstNonEmpty(grant.Scope, oauthKey.Scope)
 	oauthKey.Subject = firstNonEmpty(grant.Subject, oauthKey.Subject)
 	oauthKey.AccountID = firstNonEmpty(grant.AccountID, oauthKey.AccountID)
-	oauthKey.LastRefresh = time.Now().Format(time.RFC3339)
+	oauthKey.LastRefresh = now.Format(time.RFC3339)
 	oauthKey.Expired = grant.ExpiresAt.Format(time.RFC3339)
 	if strings.TrimSpace(oauthKey.Type) == "" {
 		oauthKey.Type = "minimax_code"
 	}
+	oauthKey.AuthRequired = false
+}
 
-	// 补齐缺失的分组/身份信息（失败不阻断刷新）。
-	if strings.TrimSpace(oauthKey.GroupID) == "" || strings.TrimSpace(oauthKey.UserID) == "" {
-		if identity := tryMiniMaxCodeIdentity(refreshCtx, ch, oauthKey); identity != nil {
-			oauthKey.GroupID = firstNonEmpty(identity.GroupID, oauthKey.GroupID)
-			oauthKey.UserID = firstNonEmpty(identity.RealUserID, oauthKey.UserID)
+func isMiniMaxCodeInvalidGrant(err error) bool {
+	var oauthErr *miniMaxCodeOAuthError
+	return errors.As(err, &oauthErr) && oauthErr.HTTPStatus == http.StatusBadRequest && oauthErr.Code == "invalid_grant"
+}
+
+func updateMiniMaxCodeCredentialGroup(region, refreshToken string, grant *MiniMaxCodeTokenGrant, sourceChannelID int, identity *MiniMaxCodeIdentity) (bool, error) {
+	var channelIDs []int
+	if err := model.DB.Model(&model.Channel{}).
+		Where("type = ?", constant.ChannelTypeMiniMaxCode).
+		Order("id asc").
+		Pluck("id", &channelIDs).Error; err != nil {
+		return false, err
+	}
+	sort.Ints(channelIDs)
+
+	locks := make([]*sync.Mutex, 0, len(channelIDs))
+	for _, channelID := range channelIDs {
+		lock := model.GetChannelPollingLock(channelID)
+		lock.Lock()
+		locks = append(locks, lock)
+	}
+	defer func() {
+		for i := len(locks) - 1; i >= 0; i-- {
+			locks[i].Unlock()
 		}
-	}
+	}()
 
-	encoded, err := oauthKey.Marshal()
-	if err != nil {
-		return nil, nil, err
-	}
-	updated, err := model.UpdateSingleChannelKey(ch.Id, encoded)
-	if err != nil {
-		return nil, nil, err
-	}
-	if !updated {
-		return nil, nil, errors.New("credential refresh does not support multi-key channels")
-	}
+	updated := false
+	err := model.DB.Transaction(func(tx *gorm.DB) error {
+		var channels []*model.Channel
+		if err := tx.Where("type = ?", constant.ChannelTypeMiniMaxCode).Order("id asc").Find(&channels).Error; err != nil {
+			return err
+		}
 
-	if opts.ResetCaches {
-		model.InitChannelCache()
-	}
-	return oauthKey, ch, nil
+		now := time.Now()
+		for _, ch := range channels {
+			if ch == nil || ch.ChannelInfo.IsMultiKey {
+				continue
+			}
+			oauthKey, err := ParseMiniMaxCodeOAuthKey(strings.TrimSpace(ch.Key))
+			if err != nil || normalizeMiniMaxCodeRegion(oauthKey.Region) != region || strings.TrimSpace(oauthKey.RefreshToken) != refreshToken {
+				continue
+			}
+
+			if grant == nil {
+				if oauthKey.AuthRequired {
+					continue
+				}
+				oauthKey.AuthRequired = true
+			} else {
+				applyMiniMaxCodeTokenGrant(oauthKey, grant, now)
+				if ch.Id == sourceChannelID && identity != nil {
+					oauthKey.GroupID = firstNonEmpty(oauthKey.GroupID, identity.GroupID)
+					oauthKey.UserID = firstNonEmpty(oauthKey.UserID, identity.RealUserID)
+				}
+			}
+
+			encoded, err := oauthKey.Marshal()
+			if err != nil {
+				return err
+			}
+			result := tx.Model(&model.Channel{}).
+				Where(map[string]any{"id": ch.Id, "type": constant.ChannelTypeMiniMaxCode, "key": ch.Key}).
+				Update("key", encoded)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected != 1 {
+				return fmt.Errorf("channel %d credential changed during refresh", ch.Id)
+			}
+			updated = true
+		}
+		return nil
+	})
+	return updated, err
 }
 
 func tryMiniMaxCodeIdentity(ctx context.Context, ch *model.Channel, oauthKey *MiniMaxCodeOAuthKey) *MiniMaxCodeIdentity {

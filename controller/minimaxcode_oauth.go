@@ -87,6 +87,7 @@ func startMiniMaxCodeAuth(c *gin.Context, channelID int) {
 	session.Set(minimaxCodeAuthSessionKey(prefix, "polling_user_code"), flow.UserCodePolling)
 	session.Set(minimaxCodeAuthSessionKey(prefix, "expires_at"), flow.ExpiresAt.Unix())
 	session.Set(minimaxCodeAuthSessionKey(prefix, "created_at"), time.Now().Unix())
+	session.Set(minimaxCodeAuthSessionKey(prefix, "interval_ms"), result.IntervalMs)
 	_ = session.Save()
 
 	c.JSON(http.StatusOK, gin.H{
@@ -124,6 +125,7 @@ func pollMiniMaxCodeAuth(c *gin.Context, channelID int) {
 	region := minimaxcode.NormalizeRegion(get("region"))
 	pollingUserCode, _ := session.Get(minimaxCodeAuthSessionKey(channelID, "polling_user_code")).(bool)
 	createdAt, _ := session.Get(minimaxCodeAuthSessionKey(channelID, "created_at")).(int64)
+	intervalMs, _ := session.Get(minimaxCodeAuthSessionKey(channelID, "interval_ms")).(int64)
 
 	if deviceCode == "" || verifier == "" {
 		c.JSON(http.StatusOK, gin.H{"success": false, "message": i18n.T(c, i18n.MsgOAuthFlowNotStarted)})
@@ -142,6 +144,7 @@ func pollMiniMaxCodeAuth(c *gin.Context, channelID int) {
 		Verifier:        verifier,
 		UserCodePolling: pollingUserCode,
 		ExpiresAt:       time.Now().Add(minimaxCodeAuthFlowTTL),
+		Interval:        time.Duration(intervalMs) * time.Millisecond,
 	}
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
@@ -155,7 +158,15 @@ func pollMiniMaxCodeAuth(c *gin.Context, channelID int) {
 
 	switch result.Status {
 	case "pending":
-		c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"status": "pending"}})
+		if result.IntervalMs > 0 {
+			session.Set(minimaxCodeAuthSessionKey(channelID, "interval_ms"), result.IntervalMs)
+			_ = session.Save()
+		}
+		data := gin.H{"status": "pending"}
+		if result.IntervalMs > 0 {
+			data["interval_ms"] = result.IntervalMs
+		}
+		c.JSON(http.StatusOK, gin.H{"success": true, "data": data})
 	case "denied":
 		clearMiniMaxCodeAuthSession(c, channelID)
 		c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"status": "denied"}})
@@ -241,7 +252,7 @@ func fetchMiniMaxCodeIdentityQuiet(ctx context.Context, proxy, region, accessTok
 
 func clearMiniMaxCodeAuthSession(c *gin.Context, channelID int) {
 	session := sessions.Default(c)
-	for _, field := range []string{"device_code", "user_code", "verifier", "region", "polling_user_code", "expires_at", "created_at"} {
+	for _, field := range []string{"device_code", "user_code", "verifier", "region", "polling_user_code", "expires_at", "created_at", "interval_ms"} {
 		session.Delete(minimaxCodeAuthSessionKey(channelID, field))
 	}
 	_ = session.Save()

@@ -33,6 +33,8 @@ const (
 	minimaxCodeRevokePath     = "/oauth2/revoke"
 )
 
+var miniMaxCodeOAuthOrigin = MiniMaxCodeAccountOrigin
+
 // MiniMaxCodeAccountOrigin 返回 OAuth 账户域名。
 func MiniMaxCodeAccountOrigin(region string) string {
 	if region == "global" {
@@ -89,7 +91,7 @@ func StartMiniMaxCodeDeviceFlow(ctx context.Context, proxyURL, region string) (*
 
 	var payload map[string]any
 	if err := doMiniMaxCodeFormRequest(ctx, proxyURL, http.MethodPost,
-		MiniMaxCodeAccountOrigin(region)+minimaxCodeDeviceCodePath, form, &payload); err != nil {
+		miniMaxCodeOAuthOrigin(region)+minimaxCodeDeviceCodePath, form, &payload); err != nil {
 		return nil, nil, err
 	}
 
@@ -146,20 +148,18 @@ func StartMiniMaxCodeDeviceFlow(ctx context.Context, proxyURL, region string) (*
 		ExpiresAt:       time.Now().Add(time.Duration(expiresInSec) * time.Second),
 		UserCodePolling: userCodePolling,
 	}
-	// 对齐官方桌面端跳转格式：
-	// {verification_uri}?client_id=mcode-public&user_code=X&client_surface=desktop&download_source=default
-	verificationURLComplete := verificationURL
-	if userCode != "" {
-		separator := "?"
-		if strings.Contains(verificationURL, "?") {
-			separator = "&"
-		}
-		verificationURLComplete = verificationURL + separator + url.Values{
-			"client_id":       []string{MiniMaxCodeOAuthClientID},
-			"user_code":       []string{userCode},
-			"client_surface":  []string{"desktop"},
-			"download_source": []string{"default"},
-		}.Encode()
+	verificationURLComplete := payloadString(payload, "verification_uri_complete")
+	if verificationURLComplete == "" {
+		verificationURLComplete = payloadString(payload, "verification_url_complete")
+	}
+	includeClientCredentials := false
+	if verificationURLComplete == "" {
+		verificationURLComplete = verificationURL
+		includeClientCredentials = true
+	}
+	verificationURLComplete, err = buildMiniMaxCodeVerificationURL(verificationURLComplete, userCode, includeClientCredentials)
+	if err != nil {
+		return nil, nil, err
 	}
 	result := &StartMiniMaxCodeDeviceFlowResult{
 		Region:                  region,
@@ -172,10 +172,27 @@ func StartMiniMaxCodeDeviceFlow(ctx context.Context, proxyURL, region string) (*
 	return flow, result, nil
 }
 
+func buildMiniMaxCodeVerificationURL(rawURL, userCode string, includeClientCredentials bool) (string, error) {
+	parsedURL, err := url.Parse(rawURL)
+	if err != nil {
+		return "", fmt.Errorf("invalid verification url: %w", err)
+	}
+	query := parsedURL.Query()
+	if includeClientCredentials {
+		query.Set("client_id", MiniMaxCodeOAuthClientID)
+		query.Set("user_code", userCode)
+	}
+	query.Set("client_surface", "desktop")
+	query.Set("download_source", "default")
+	parsedURL.RawQuery = query.Encode()
+	return parsedURL.String(), nil
+}
+
 // PollMiniMaxCodeDeviceFlow 单次轮询令牌端点；pending 返回 status=pending。
 type MiniMaxCodePollStatus struct {
-	Status string                 `json:"status"` // pending | ready
-	Grant  *MiniMaxCodeTokenGrant `json:"-"`
+	Status     string                 `json:"status"` // pending | denied | expired | ready
+	IntervalMs int64                  `json:"interval_ms,omitempty"`
+	Grant      *MiniMaxCodeTokenGrant `json:"-"`
 }
 
 func PollMiniMaxCodeDeviceFlow(ctx context.Context, proxyURL, region string, flow *MiniMaxCodeDeviceFlow) (*MiniMaxCodePollStatus, error) {
@@ -198,8 +215,18 @@ func PollMiniMaxCodeDeviceFlow(ctx context.Context, proxyURL, region string, flo
 
 	var payload map[string]any
 	err := doMiniMaxCodeFormRequest(ctx, proxyURL, http.MethodPost,
-		MiniMaxCodeAccountOrigin(region)+minimaxCodeTokenPath, form, &payload, true)
+		miniMaxCodeOAuthOrigin(region)+minimaxCodeTokenPath, form, &payload, true)
 	if err == nil {
+		switch strings.ToLower(payloadString(payload, "status")) {
+		case "pending":
+			return newMiniMaxCodePendingPollStatus(flow, payloadPositiveNumber(payload, "interval_ms"), false), nil
+		case "slow_down":
+			return newMiniMaxCodePendingPollStatus(flow, payloadPositiveNumber(payload, "interval_ms"), true), nil
+		case "access_denied", "denied":
+			return &MiniMaxCodePollStatus{Status: "denied"}, nil
+		case "expired_token", "expired":
+			return &MiniMaxCodePollStatus{Status: "expired"}, nil
+		}
 		grant, grantErr := parseMiniMaxCodeTokenGrant(payload, "")
 		if grantErr != nil {
 			return nil, grantErr
@@ -211,10 +238,9 @@ func PollMiniMaxCodeDeviceFlow(ctx context.Context, proxyURL, region string, flo
 	if errors.As(err, &protoErr) {
 		switch protoErr.Code {
 		case "authorization_pending":
-			return &MiniMaxCodePollStatus{Status: "pending"}, nil
+			return newMiniMaxCodePendingPollStatus(flow, protoErr.IntervalMs, false), nil
 		case "slow_down":
-			flow.Interval += 5 * time.Second
-			return &MiniMaxCodePollStatus{Status: "pending"}, nil
+			return newMiniMaxCodePendingPollStatus(flow, protoErr.IntervalMs, true), nil
 		case "access_denied", "denied":
 			return &MiniMaxCodePollStatus{Status: "denied"}, nil
 		case "expired_token", "expired":
@@ -222,6 +248,18 @@ func PollMiniMaxCodeDeviceFlow(ctx context.Context, proxyURL, region string, flo
 		}
 	}
 	return nil, err
+}
+
+func newMiniMaxCodePendingPollStatus(flow *MiniMaxCodeDeviceFlow, intervalMs int64, slowDown bool) *MiniMaxCodePollStatus {
+	if intervalMs > 0 {
+		flow.Interval = time.Duration(intervalMs) * time.Millisecond
+	} else if slowDown {
+		flow.Interval += 5 * time.Second
+	}
+	if flow.Interval <= 0 {
+		flow.Interval = 5 * time.Second
+	}
+	return &MiniMaxCodePollStatus{Status: "pending", IntervalMs: flow.Interval.Milliseconds()}
 }
 
 func RefreshMiniMaxCodeToken(ctx context.Context, proxyURL, region, refreshToken string) (*MiniMaxCodeTokenGrant, error) {
@@ -238,7 +276,7 @@ func RefreshMiniMaxCodeToken(ctx context.Context, proxyURL, region, refreshToken
 
 	var payload map[string]any
 	if err := doMiniMaxCodeFormRequest(ctx, proxyURL, http.MethodPost,
-		MiniMaxCodeAccountOrigin(normalizeMiniMaxCodeRegion(region))+minimaxCodeTokenPath, form, &payload); err != nil {
+		miniMaxCodeOAuthOrigin(normalizeMiniMaxCodeRegion(region))+minimaxCodeTokenPath, form, &payload); err != nil {
 		return nil, err
 	}
 	return parseMiniMaxCodeTokenGrant(payload, refreshToken)
@@ -250,7 +288,7 @@ func RevokeMiniMaxCodeToken(ctx context.Context, proxyURL, region, refreshToken 
 	form.Set("token_type_hint", "refresh_token")
 	form.Set("client_id", MiniMaxCodeOAuthClientID)
 	return doMiniMaxCodeFormRequest(ctx, proxyURL, http.MethodPost,
-		MiniMaxCodeAccountOrigin(normalizeMiniMaxCodeRegion(region))+minimaxCodeRevokePath, form, nil)
+		miniMaxCodeOAuthOrigin(normalizeMiniMaxCodeRegion(region))+minimaxCodeRevokePath, form, nil)
 }
 
 func parseMiniMaxCodeTokenGrant(payload map[string]any, fallbackRefreshToken string) (*MiniMaxCodeTokenGrant, error) {
@@ -284,6 +322,7 @@ func parseMiniMaxCodeTokenGrant(payload map[string]any, fallbackRefreshToken str
 type miniMaxCodeOAuthError struct {
 	Code       string
 	HTTPStatus int
+	IntervalMs int64
 }
 
 func (e *miniMaxCodeOAuthError) Error() string {
@@ -332,7 +371,7 @@ func doMiniMaxCodeFormRequest(ctx context.Context, proxyURL, method, endpoint st
 		return fmt.Errorf("minimax code oauth invalid response (http %d)", resp.StatusCode)
 	}
 	if errCode := payloadString(payload, "error"); errCode != "" {
-		return &miniMaxCodeOAuthError{Code: errCode, HTTPStatus: resp.StatusCode}
+		return &miniMaxCodeOAuthError{Code: errCode, HTTPStatus: resp.StatusCode, IntervalMs: payloadPositiveNumber(payload, "interval_ms")}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("minimax code oauth request failed: http %d", resp.StatusCode)

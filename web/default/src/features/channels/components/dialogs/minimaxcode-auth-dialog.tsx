@@ -105,6 +105,7 @@ export function MiniMaxCodeAuthDialog({
     setPhase('idle')
     setUserCode('')
     setVerificationUrl('')
+    setVerificationUrlComplete('')
     setFailure('')
     setResult(null)
   }, [])
@@ -123,6 +124,10 @@ export function MiniMaxCodeAuthDialog({
             return
           }
           const status = response.data?.status
+          const interval = Number(response.data?.interval_ms)
+          if (Number.isFinite(interval) && interval > 0) {
+            intervalMsRef.current = Math.max(interval, 1000)
+          }
           if (status === 'ready') {
             busyRef.current = false
             setPhase('ready')
@@ -139,6 +144,7 @@ export function MiniMaxCodeAuthDialog({
             busyRef.current = false
             setUserCode('')
             setVerificationUrl('')
+            setVerificationUrlComplete('')
             setPhase('failed')
             setFailure(t('Authorization denied'))
             return
@@ -147,6 +153,7 @@ export function MiniMaxCodeAuthDialog({
             busyRef.current = false
             setUserCode('')
             setVerificationUrl('')
+            setVerificationUrlComplete('')
             setPhase('failed')
             setFailure(t('Authorization flow expired, please retry'))
             return
@@ -171,6 +178,7 @@ export function MiniMaxCodeAuthDialog({
     setResult(null)
     setUserCode('')
     setVerificationUrl('')
+    setVerificationUrlComplete('')
     setPhase('starting')
     try {
       const response = await startMiniMaxCodeAuth(
@@ -220,8 +228,7 @@ export function MiniMaxCodeAuthDialog({
 
   const handleClose = () => {
     closedRef.current = true
-    generationRef.current += 1
-    clearPollTimer()
+    resetState()
     onOpenChange(false)
   }
 

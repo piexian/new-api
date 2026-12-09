@@ -574,6 +574,7 @@ export type MiniMaxCodeAuthPollResponse = {
   message?: string
   data?: {
     status?: 'pending' | 'ready' | 'denied' | 'expired'
+    interval_ms?: number
     region?: MiniMaxCodeRegion
     user_code?: string
     expires_at?: string

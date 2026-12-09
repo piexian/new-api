@@ -80,6 +80,10 @@ const MiniMaxCodeOAuthModal = ({ visible, onCancel, onSuccess, channelId }) => {
             schedulePoll(generation);
             return;
           }
+          const interval = Number(data?.interval_ms);
+          if (Number.isFinite(interval) && interval > 0) {
+            intervalMsRef.current = Math.max(interval, 1000);
+          }
           if (data?.status === 'ready') {
             setPhase('ready');
             setResult(data || null);
@@ -94,11 +98,17 @@ const MiniMaxCodeOAuthModal = ({ visible, onCancel, onSuccess, channelId }) => {
             return;
           }
           if (data?.status === 'denied') {
+            setUserCode('');
+            setVerificationUrl('');
+            setVerificationUrlComplete('');
             setPhase('failed');
             setFailure(t('授权被拒绝'));
             return;
           }
           if (data?.status === 'expired') {
+            setUserCode('');
+            setVerificationUrl('');
+            setVerificationUrlComplete('');
             setPhase('failed');
             setFailure(t('授权流程已过期，请重试'));
             return;
@@ -123,6 +133,7 @@ const MiniMaxCodeOAuthModal = ({ visible, onCancel, onSuccess, channelId }) => {
     setResult(null);
     setUserCode('');
     setVerificationUrl('');
+    setVerificationUrlComplete('');
     setPhase('starting');
     try {
       const res = await API.post(
@@ -234,11 +245,15 @@ const MiniMaxCodeOAuthModal = ({ visible, onCancel, onSuccess, channelId }) => {
                 {userCode}
               </Tag>
             </Space>
-            {verificationUrl && (
+            {(verificationUrlComplete || verificationUrl) && (
               <Button
                 theme='outline'
                 onClick={() =>
-                  window.open(verificationUrl, '_blank', 'noopener')
+                  window.open(
+                    verificationUrlComplete || verificationUrl,
+                    '_blank',
+                    'noopener',
+                  )
                 }
               >
                 {t('打开授权页面')}

@@ -60,6 +60,7 @@ func runMiniMaxCodeCredentialAutoRefreshOnce() {
 	now := time.Now()
 
 	var refreshed int
+	refreshedAuthorizations := make(map[string]struct{})
 	offset := 0
 	for {
 		var channels []*model.Channel
@@ -92,11 +93,15 @@ func runMiniMaxCodeCredentialAutoRefreshOnce() {
 				continue
 			}
 			oauthKey, err := ParseMiniMaxCodeOAuthKey(rawKey)
-			if err != nil || strings.TrimSpace(oauthKey.RefreshToken) == "" {
+			if err != nil || strings.TrimSpace(oauthKey.RefreshToken) == "" || oauthKey.AuthRequired {
 				continue
 			}
 			expiredAt, err := time.Parse(time.RFC3339, strings.TrimSpace(oauthKey.Expired))
 			if err == nil && !expiredAt.IsZero() && expiredAt.Sub(now) > minimaxCodeRefreshThreshold {
+				continue
+			}
+			authorizationKey := miniMaxCodeCredentialAuthorizationKey(oauthKey.Region, oauthKey.RefreshToken)
+			if _, ok := refreshedAuthorizations[authorizationKey]; ok {
 				continue
 			}
 
@@ -107,6 +112,7 @@ func runMiniMaxCodeCredentialAutoRefreshOnce() {
 				logger.LogWarn(ctx, fmt.Sprintf("minimax code credential auto-refresh: channel_id=%d name=%s refresh failed: %v", ch.Id, ch.Name, err))
 				continue
 			}
+			refreshedAuthorizations[authorizationKey] = struct{}{}
 			refreshed++
 			logger.LogInfo(ctx, fmt.Sprintf("minimax code credential auto-refresh: channel_id=%d name=%s refreshed, expires_at=%s", ch.Id, ch.Name, newKey.Expired))
 		}
