@@ -26,13 +26,13 @@ func GetRiskCenterSetting() RiskCenterSetting {
 	return riskCenterSetting
 }
 
-
 // SetSessionRecordingEnabled 切换会话标识采集开关，返回原值（主要用于测试）。
 func SetSessionRecordingEnabled(enabled bool) bool {
 	original := riskCenterSetting.SessionRecordingEnabled
 	riskCenterSetting.SessionRecordingEnabled = enabled
 	return original
 }
+
 // GetRiskCenterAppealHint 返回风控封禁通知使用的默认申诉提示。
 func GetRiskCenterAppealHint() string {
 	return "如认为误封，请联系管理员。"

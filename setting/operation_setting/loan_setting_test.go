@@ -222,10 +222,10 @@ func TestValidateLoanMarketSettingRateBounds(t *testing.T) {
 
 func TestValidateLoanMarketSettingRequiresOfficerModelWhenEnabled(t *testing.T) {
 	setting := &LoanSetting{
-		AiEnabled:          true,
-		DailyRate:          0.001,
-		LenderRateMin:      0.0005,
-		LenderRateMax:      0.003,
+		AiEnabled:            true,
+		DailyRate:            0.001,
+		LenderRateMin:        0.0005,
+		LenderRateMax:        0.003,
 		MaxFundingsPerBorrow: 5,
 	}
 	assert.Error(t, ValidateLoanMarketSetting(setting))

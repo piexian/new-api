@@ -21,11 +21,11 @@ var (
 	ParseDeepSeekV4ThinkingSuffix = kitreasoning.ParseDeepSeekV4ThinkingSuffix
 	TrimGeminiThinkingSuffix      = kitreasoning.TrimGeminiThinkingSuffix
 )
+
 // TrimEffortSuffix 用默认 effort 后缀表裁剪模型名，返回 (基础名, 档位, 是否命中)。
 func TrimEffortSuffix(modelName string) (string, string, bool) {
 	return kitreasoning.TrimEffortSuffixWithSuffixes(modelName, EffortSuffixes)
 }
-
 
 // ParseOpenAIReasoningEffortFromModelSuffix applies RelayKit's positive family
 // whitelist and the host EffortTailModelIDs escape hatch so real model IDs
