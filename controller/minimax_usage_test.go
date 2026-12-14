@@ -18,9 +18,21 @@ func TestMiniMaxTokenPlanRequestURLs(t *testing.T) {
 		urls := miniMaxTokenPlanRequestURLs(channel)
 
 		require.Equal(t, "https://www.minimaxi.com/v1/token_plan/remains", urls[0])
+		require.Contains(t, urls, "https://www.minimax.cn/v1/token_plan/remains")
 		require.Contains(t, urls, "https://www.minimax.io/v1/token_plan/remains")
 		require.Contains(t, urls, "https://www.minimax.com/v1/token_plan/remains")
 		require.Contains(t, urls, "https://www.minimaxi.com/v1/api/openplatform/coding_plan/remains")
+		require.Contains(t, urls, "https://www.minimax.cn/v1/api/openplatform/coding_plan/remains")
+		require.Len(t, urls, 8)
+	})
+
+	t.Run("cn base url prioritizes minimax.cn host", func(t *testing.T) {
+		baseURL := "https://api.minimax.cn"
+		channel := &model.Channel{BaseURL: &baseURL}
+		urls := miniMaxTokenPlanRequestURLs(channel)
+
+		require.Equal(t, "https://www.minimax.cn/v1/token_plan/remains", urls[0])
+		require.Len(t, urls, 8)
 	})
 
 	t.Run("io base url prioritizes io host", func(t *testing.T) {
@@ -29,7 +41,7 @@ func TestMiniMaxTokenPlanRequestURLs(t *testing.T) {
 		urls := miniMaxTokenPlanRequestURLs(channel)
 
 		require.Equal(t, "https://www.minimax.io/v1/token_plan/remains", urls[0])
-		require.Len(t, urls, 6)
+		require.Len(t, urls, 8)
 	})
 
 	t.Run("duplicates are removed", func(t *testing.T) {
@@ -38,7 +50,7 @@ func TestMiniMaxTokenPlanRequestURLs(t *testing.T) {
 		urls := miniMaxTokenPlanRequestURLs(channel)
 
 		require.Equal(t, "https://www.minimaxi.com/v1/token_plan/remains", urls[0])
-		require.Len(t, urls, 6)
+		require.Len(t, urls, 8)
 	})
 }
 
@@ -214,4 +226,12 @@ func TestMiniMaxCodeRemainsCooldownUsesExhaustedWindow(t *testing.T) {
 	require.Equal(t, resetAt, until)
 	require.Contains(t, detail, "general")
 	require.Contains(t, detail, "interval")
+}
+
+func TestInferMiniMaxTokenPlanBuckets(t *testing.T) {
+	require.Equal(t, []string{"image", "general"}, inferMiniMaxTokenPlanBuckets("MiniMax-H3-Image"))
+	require.Equal(t, []string{"image", "general"}, inferMiniMaxTokenPlanBuckets("MiniMax-H3-Image-Highspeed"))
+	require.Equal(t, []string{"video"}, inferMiniMaxTokenPlanBuckets("MiniMax-H3"))
+	require.Equal(t, []string{"general"}, inferMiniMaxTokenPlanBuckets("MiniMax-M4"))
+	require.Equal(t, []string{"general"}, inferMiniMaxTokenPlanBuckets("DeepSeek-Flash"))
 }

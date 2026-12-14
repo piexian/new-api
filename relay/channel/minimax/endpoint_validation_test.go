@@ -28,6 +28,11 @@ func TestExpectedEndpointForModel(t *testing.T) {
 		{name: "lyrics", model: LyricsGenerationModel, wantEndpoint: LyricsGenerationEndpoint, wantDoc: LyricsGenerationDocURL, wantLabel: "lyrics generation model", wantOK: true},
 		{name: "speech", model: "speech-2.8-hd", wantEndpoint: SpeechEndpoint, wantDoc: SpeechDocURL, wantLabel: "speech model", wantOK: true},
 		{name: "image", model: "image-01", wantEndpoint: ImageGenerationEndpoint, wantDoc: ImageGenerationDocURL, wantLabel: "image model", wantOK: true},
+		{name: "h3 image", model: "MiniMax-H3-Image", wantEndpoint: ImageGenerationEndpoint, wantDoc: ImageGenerationDocURL, wantLabel: "image model", wantOK: true},
+		{name: "h3 image highspeed", model: "MiniMax-H3-Image-Highspeed", wantEndpoint: ImageGenerationEndpoint, wantDoc: ImageGenerationDocURL, wantLabel: "image model", wantOK: true},
+		{name: "m4 responses text", model: "MiniMax-M4", relayFormat: types.RelayFormatOpenAIResponses, wantEndpoint: ResponsesEndpoint, wantDoc: ResponsesDocURL, wantLabel: "text model", wantOK: true},
+		{name: "deepseek flash anthropic text", model: "DeepSeek-Flash", relayFormat: types.RelayFormatClaude, wantEndpoint: AnthropicMessagesEndpoint, wantDoc: AnthropicMessagesDocURL, wantLabel: "text model", wantOK: true},
+		{name: "deepseek flash openai text", model: "DeepSeek-Flash", wantEndpoint: ChatCompletionsEndpoint, wantDoc: OpenAIChatCompletionsDocURL, wantLabel: "text model", wantOK: true},
 		{name: "m3 responses text", model: "MiniMax-M3", relayFormat: types.RelayFormatOpenAIResponses, wantEndpoint: ResponsesEndpoint, wantDoc: ResponsesDocURL, wantLabel: "text model", wantOK: true},
 		{name: "openai text", model: "MiniMax-M2.7", wantEndpoint: ChatCompletionsEndpoint, wantDoc: OpenAIChatCompletionsDocURL, wantLabel: "text model", wantOK: true},
 		{name: "anthropic text", model: "MiniMax-M2.7", relayFormat: types.RelayFormatClaude, wantEndpoint: AnthropicMessagesEndpoint, wantDoc: AnthropicMessagesDocURL, wantLabel: "text model", wantOK: true},
@@ -312,12 +317,19 @@ func TestExpectedEndpointForModelCaseInsensitive(t *testing.T) {
 	for _, tt := range []struct {
 		model, endpoint string
 	}{
+		{"MiniMax-M4", ChatCompletionsEndpoint},
+		{"MiniMax-M4-Highspeed", ChatCompletionsEndpoint},
+		{"MiniMax-Internal-Model", ChatCompletionsEndpoint},
+		{"DeepSeek-Flash", ChatCompletionsEndpoint},
+		{"deepseek-flash", ChatCompletionsEndpoint},
 		{"MiniMax-M3", ChatCompletionsEndpoint},
 		{"minimax-m3", ChatCompletionsEndpoint},
 		{"MINIMAX-M2.7", ChatCompletionsEndpoint},
 		{"abab6.5s-chat", ChatCompletionsEndpoint},
 		{"Image-01", ImageGenerationEndpoint},
 		{"IMAGE-01-LIVE", ImageGenerationEndpoint},
+		{"MiniMax-H3-Image", ImageGenerationEndpoint},
+		{"minimax-h3-image-highspeed", ImageGenerationEndpoint},
 		{"Music-2.6", MusicGenerationEndpoint},
 		{"Speech-2.8-HD", SpeechEndpoint},
 		{"MUSIC_COVER_PREPROCESS", MusicCoverPreprocessEndpoint},
@@ -351,5 +363,23 @@ func TestValidateEndpointForModelCaseInsensitiveModelClassification(t *testing.T
 	err := ValidateEndpointForModel(wrongRoute)
 	if err == nil || !strings.Contains(err.Error(), "MiniMax text model must be called with /v1/chat/completions") {
 		t.Fatalf("lowercase text model on image route: err = %v, want chat guidance", err)
+	}
+
+	h3Img := newMiniMaxRouteInfo(relayconstant.RelayModeImagesGenerations, types.RelayFormatOpenAIImage, "/v1/images/generations")
+	h3Img.UpstreamModelName = "MiniMax-H3-Image"
+	if err := ValidateEndpointForModel(h3Img); err != nil {
+		t.Fatalf("MiniMax-H3-Image on generations: %v", err)
+	}
+
+	h3ImgOnChat := newMiniMaxRouteInfo(relayconstant.RelayModeChatCompletions, types.RelayFormatOpenAI, "/v1/chat/completions")
+	h3ImgOnChat.UpstreamModelName = "MiniMax-H3-Image-Highspeed"
+	if err := ValidateEndpointForModel(h3ImgOnChat); err == nil || !strings.Contains(err.Error(), "MiniMax image model must be called with /v1/image_generation") {
+		t.Fatalf("MiniMax-H3-Image-Highspeed on chat: err = %v, want image guidance", err)
+	}
+
+	dsOnImage := newMiniMaxRouteInfo(relayconstant.RelayModeImagesGenerations, types.RelayFormatOpenAIImage, "/v1/images/generations")
+	dsOnImage.UpstreamModelName = "DeepSeek-Flash"
+	if err := ValidateEndpointForModel(dsOnImage); err == nil || !strings.Contains(err.Error(), "MiniMax text model must be called with /v1/chat/completions") {
+		t.Fatalf("DeepSeek-Flash on image route: err = %v, want chat guidance", err)
 	}
 }

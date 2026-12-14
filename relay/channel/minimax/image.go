@@ -343,7 +343,7 @@ func miniMaxNativeImageHandler(c *gin.Context, resp *http.Response) (*dto.Usage,
 
 // isMiniMaxH3ImageModel 判断是否走 H3-Image 新接口
 func isMiniMaxH3ImageModel(model string) bool {
-	return model == "MiniMax-H3-Image" || model == "MiniMax-H3-Image-Highspeed"
+	return strings.EqualFold(model, "MiniMax-H3-Image") || strings.EqualFold(model, "MiniMax-H3-Image-Highspeed")
 }
 
 // H3ImageRequest 对齐 /v1/images/generations|edits 原生请求体

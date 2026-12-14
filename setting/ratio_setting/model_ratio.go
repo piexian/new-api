@@ -384,9 +384,13 @@ var defaultModelRatio = map[string]float64{
 	"deepseek-chat":          0.15, // V3 旧名:上游路由至 deepseek-flash,按 Flash 峰价计费
 	"deepseek-coder":         0.27 / 2,
 	"deepseek-reasoner":      0.15, // V3 旧名:上游路由至 deepseek-flash(思考),按 Flash 峰价计费
-	// MiniMax: https://platform.minimaxi.com/docs/guides/pricing-paygo (June 2026 update)
-	"MiniMax-M3.1-Flash": 1.00 / USD2RMB / 2, // ¥1.00/M input
-	"MiniMax-M3":         0.15,               // $0.30/M input (standard ≤512K)
+	// MiniMax: https://platform.minimax.cn/docs/pricing/overview (December 2026 update)
+	"MiniMax-M4":             5.00 / USD2RMB / 2,  // ¥5.00/M input
+	"MiniMax-M4-Highspeed":   10.00 / USD2RMB / 2, // ¥10.00/M input
+	"MiniMax-Internal-Model": 5.00 / USD2RMB / 2,  // ¥5.00/M input
+	"MiniMax-M3.1-Flash":     1.00 / USD2RMB / 2,  // ¥1.00/M input
+	"MiniMax-M3":             0.15,                // $0.30/M input (standard ≤512K)
+	"DeepSeek-Flash":         0.15,                // MiniMax M Plan / Code 托管的大写模型 ID，同 deepseek-flash
 	// MiniMax-M2 全系(M2.7/M2.5/M2.1/M2)官方 2026-11-18 正式下线
 	"speech-2.8-hd":    0.35 * RMB, // ￥3.5 / 10K characters
 	"speech-2.6-hd":    0.35 * RMB,
@@ -668,8 +672,12 @@ var defaultCompletionRatio = map[string]float64{
 	"gpt-image-2.6-flare":        6,
 	"agnes-1.5-flash":            15.0 / 7.0,
 	"agnes-2.0-flash":            2,
+	"MiniMax-M4":                 4,
+	"MiniMax-M4-Highspeed":       4,
+	"MiniMax-Internal-Model":     4,
 	"MiniMax-M3":                 4,
 	"MiniMax-M3.1-Flash":         4,
+	"DeepSeek-Flash":             4,
 	"MiniMax-H3-Image":           5.0 / 3.0,  // 图片输出 ¥25/M = 文本输入 ¥15/M × 5/3
 	"MiniMax-H3-Image-Highspeed": 10.0 / 3.0, // 图片输出 ¥50/M = 文本输入 ¥15/M × 10/3
 	// Mistral 系（ministral 输出=输入，默认 1 无需配置）

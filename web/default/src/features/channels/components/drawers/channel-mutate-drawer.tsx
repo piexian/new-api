@@ -220,8 +220,10 @@ const OPENCODE_ZEN_BASE_URL = 'opencode-zen'
 const QWEN_TOKEN_PLAN_BASE_URL =
   'https://token-plan.cn-beijing.maas.aliyuncs.com'
 const MINIMAX_CODE_DEFAULT_MODELS = [
-  'MiniMax-M3',
+  'MiniMax-M4',
+  'DeepSeek-Flash',
   'MiniMax-M3.1-Flash',
+  'MiniMax-M3',
   'MiniMax-M3.1-Flash-Preview',
 ]
 const OPENCODE_GO_BASE_URL = 'opencode-go'

@@ -23,8 +23,10 @@ const (
 )
 
 var baseModelList = []string{
-	"MiniMax-M3",
+	"MiniMax-M4",
+	"DeepSeek-Flash",
 	"MiniMax-M3.1-Flash",
+	"MiniMax-M3",
 	// 旧名称已下线,上游自动路由到 MiniMax-M3.1-Flash
 	"MiniMax-M3.1-Flash-Preview",
 	// 订阅附带的语音/图片/音乐模型(经 MCP 工具接口)

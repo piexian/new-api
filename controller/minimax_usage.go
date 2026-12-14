@@ -216,6 +216,8 @@ func miniMaxTokenPlanRequestURLs(channel *model.Channel) []string {
 	switch {
 	case strings.Contains(baseURL, "minimax.io"):
 		addCandidate("https://www.minimax.io")
+	case strings.Contains(baseURL, "minimax.cn"):
+		addCandidate("https://www.minimax.cn")
 	case strings.Contains(baseURL, "minimax.com"):
 		addCandidate("https://www.minimax.com")
 	case strings.Contains(baseURL, "minimaxi.com"):
@@ -223,6 +225,7 @@ func miniMaxTokenPlanRequestURLs(channel *model.Channel) []string {
 	}
 
 	addCandidate("https://www.minimaxi.com")
+	addCandidate("https://www.minimax.cn")
 	addCandidate("https://www.minimax.io")
 	addCandidate("https://www.minimax.com")
 	addLegacyMiniMaxTokenPlanCandidates(&candidates)
@@ -413,7 +416,10 @@ func inferMiniMaxTokenPlanBuckets(modelName string) []string {
 	switch {
 	case modelName == "":
 		return []string{"general"}
+	case strings.HasPrefix(modelName, "image-") || strings.HasPrefix(modelName, "minimax-h3-image"):
+		return []string{"image", "general"}
 	case strings.Contains(modelName, "hailuo") ||
+		strings.HasPrefix(modelName, "minimax-h3") ||
 		strings.HasPrefix(modelName, "t2v-") ||
 		strings.HasPrefix(modelName, "i2v-") ||
 		strings.HasPrefix(modelName, "s2v-"):
@@ -422,8 +428,6 @@ func inferMiniMaxTokenPlanBuckets(modelName string) []string {
 		return []string{"music", "general"}
 	case strings.HasPrefix(modelName, "speech-"):
 		return []string{"audio", "general"}
-	case strings.HasPrefix(modelName, "image-"):
-		return []string{"image", "general"}
 	default:
 		return []string{"general"}
 	}
@@ -432,6 +436,7 @@ func inferMiniMaxTokenPlanBuckets(modelName string) []string {
 func addLegacyMiniMaxTokenPlanCandidates(candidates *[]string) {
 	for _, host := range []string{
 		"https://www.minimaxi.com",
+		"https://www.minimax.cn",
 		"https://www.minimax.io",
 		"https://www.minimax.com",
 	} {

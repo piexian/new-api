@@ -6,8 +6,12 @@ import "strings"
 
 var ModelList = []string{
 	// 语言模型
+	"MiniMax-M4",
+	"MiniMax-M4-Highspeed",
+	"MiniMax-Internal-Model",
 	"MiniMax-M3.1-Flash",
 	"MiniMax-M3",
+	"DeepSeek-Flash",
 	// 语音模型
 	"speech-2.8-hd",
 	"speech-2.8-turbo",
@@ -79,6 +83,9 @@ func isMiniMaxSpeechModel(model string) bool {
 }
 
 func isMiniMaxImageModel(model string) bool {
+	if isMiniMaxH3ImageModel(model) {
+		return true
+	}
 	switch strings.ToLower(model) {
 	case "image-01", "image-01-live":
 		return true
@@ -89,5 +96,5 @@ func isMiniMaxImageModel(model string) bool {
 
 func isMiniMaxTextModel(model string) bool {
 	model = strings.ToLower(model)
-	return strings.HasPrefix(model, "minimax-") || strings.HasPrefix(model, "abab")
+	return strings.HasPrefix(model, "minimax-") || strings.HasPrefix(model, "abab") || model == "deepseek-flash"
 }
