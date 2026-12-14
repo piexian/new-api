@@ -1,6 +1,10 @@
 package service
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -139,5 +143,46 @@ func TestParseMiniMaxCodeOAuthKey(t *testing.T) {
 	}
 	if _, err := ParseMiniMaxCodeOAuthKey(encoded); err != nil {
 		t.Fatalf("re-parse failed: %v", err)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return fn(req)
+}
+
+func TestFetchMiniMaxCodeRemainsIncludesDesktopQueryParams(t *testing.T) {
+	var captured *http.Request
+	cl := &MiniMaxCodeAccountClient{
+		client: &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				captured = req
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       io.NopCloser(strings.NewReader(`{"base_resp":{"status_code":0},"model_remains":[]}`)),
+				}, nil
+			}),
+		},
+		region:      "cn",
+		accessToken: "tok-1",
+	}
+
+	var out map[string]any
+	if err := cl.FetchMiniMaxCodeRemains(context.Background(), "grp-1", &out); err != nil {
+		t.Fatalf("FetchMiniMaxCodeRemains: %v", err)
+	}
+	if captured == nil {
+		t.Fatal("request not captured")
+	}
+	if captured.URL.String() != "https://www.minimaxi.com/v1/api/openplatform/coding_plan/remains?business=Agent&device_platform=desktop" {
+		t.Fatalf("unexpected url: %s", captured.URL.String())
+	}
+	if got := captured.Header.Get("Authorization"); got != "Bearer tok-1" {
+		t.Fatalf("Authorization = %q", got)
+	}
+	if got := captured.Header.Get("X-Group-Id"); got != "grp-1" {
+		t.Fatalf("X-Group-Id = %q", got)
 	}
 }

@@ -127,10 +127,10 @@ func (cl *MiniMaxCodeAccountClient) backendSigned(ctx context.Context, method, p
 	return cl.doSignedJSON(ctx, method, MiniMaxCodeOpenPlatformOrigin(cl.region)+path, payload, out)
 }
 
-// openPlatformGet 调用 coding_plan/remains（仅需 Bearer + X-Group-Id，无签名）。
+// openPlatformRemains 调用 coding_plan/remains（仅需 Bearer + X-Group-Id，无签名）。
 func (cl *MiniMaxCodeAccountClient) openPlatformRemains(ctx context.Context, groupID string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		MiniMaxCodeOpenPlatformOrigin(cl.region)+"/v1/api/openplatform/coding_plan/remains", nil)
+		MiniMaxCodeOpenPlatformOrigin(cl.region)+"/v1/api/openplatform/coding_plan/remains?business=Agent&device_platform=desktop", nil)
 	if err != nil {
 		return err
 	}
