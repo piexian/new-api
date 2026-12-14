@@ -22,6 +22,7 @@ func TestLockedChannelsIgnoreProtocolOverrides(t *testing.T) {
 		constant.ChannelTypeCodex,
 		constant.ChannelTypeMiniMaxCode,
 		constant.ChannelTypeCohere,
+		constant.ChannelTypeFishAudio,
 	} {
 		require.True(t, ProtocolSupportLocked(channelType, "", setting), "type %d", channelType)
 		resolved := ResolveChannelProtocolSupport(channelType, "", setting)

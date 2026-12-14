@@ -60,6 +60,7 @@ import {
   CHANNEL_TYPE_QWEN_TOKEN_PLAN,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
+  CHANNEL_TYPE_FISH_AUDIO,
   canFetchChannelModels,
 } from '../../../../constants';
 import {
@@ -949,6 +950,14 @@ const EditChannelModal = (props) => {
           setInputs((prevInputs) => ({
             ...prevInputs,
             base_url: 'http://localhost:30000',
+          }));
+          break;
+        case CHANNEL_TYPE_FISH_AUDIO:
+          localModels = getChannelModels(value);
+          formApiRef.current?.setValue('base_url', 'https://api.fish.audio');
+          setInputs((prevInputs) => ({
+            ...prevInputs,
+            base_url: 'https://api.fish.audio',
           }));
           break;
         default:

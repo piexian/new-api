@@ -76,6 +76,8 @@ func TestChannelTestNormalizedEndpointBuildsRelayInfo(t *testing.T) {
 		{"nvidia decisions on perplexity", constant.ChannelTypePerplexity, "perplexity-ai/pplx-decider-v1.3", "", types.RelayFormatOpenAI},
 		{"gemini decisions on interactions", constant.ChannelTypeGeminiInteractions, "gemini-decision-1", "", types.RelayFormatGemini},
 		{"gemini decisions on gemini", constant.ChannelTypeGemini, "gemini-decision-1", "", types.RelayFormatGemini},
+		{"fish audio tts automatic", constant.ChannelTypeFishAudio, "s3-pro-free", "", types.RelayFormatOpenAI},
+		{"fish audio asr automatic", constant.ChannelTypeFishAudio, "transcribe-2-pro", "", types.RelayFormatOpenAI},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

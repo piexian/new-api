@@ -39,6 +39,7 @@ export const CHANNEL_TYPE_NEWAPI = 78;
 export const CHANNEL_TYPE_VLLM = 79;
 export const CHANNEL_TYPE_SGLANG = 80;
 export const CHANNEL_TYPE_MINIMAX_CODE = 81;
+export const CHANNEL_TYPE_FISH_AUDIO = 82;
 
 export const CHANNEL_OPTIONS = [
   { value: 1, color: 'green', label: 'OpenAI' },
@@ -308,6 +309,11 @@ export const CHANNEL_OPTIONS = [
     color: 'green',
     label: 'MiniMax Code',
   },
+  {
+    value: CHANNEL_TYPE_FISH_AUDIO,
+    color: 'blue',
+    label: 'Fish Audio',
+  },
 ];
 
 // Channel types that support upstream model list fetching in UI.
@@ -353,6 +359,7 @@ export const MODEL_FETCHABLE_CHANNEL_TYPES = new Set([
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
   CHANNEL_TYPE_MINIMAX_CODE,
+  CHANNEL_TYPE_FISH_AUDIO,
 ]);
 
 export const MODEL_TABLE_PAGE_SIZE = 10;

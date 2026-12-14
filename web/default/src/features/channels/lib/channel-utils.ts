@@ -95,6 +95,7 @@ export function getChannelTypeIcon(type: number): string {
     69: 'https://avatars.githubusercontent.com/u/282503705?s=200&v=4', // Qwen Token Plan
     70: 'Mistral', // Mistral Console
     71: 'https://console.gmicloud.ai/favicon.ico', // GMI Cloud
+    82: 'FishAudio', // Fish Audio
     48: 'XAI', // xAI
     49: 'Coze', // Coze
     40: 'SiliconCloud', // SiliconFlow

@@ -119,6 +119,8 @@ func ChannelType2APIType(channelType int) (int, bool) {
 		apiType = constant.APITypeNewAPI
 	case constant.ChannelTypeMiniMaxCode:
 		apiType = constant.APITypeMiniMaxCode
+	case constant.ChannelTypeFishAudio:
+		apiType = constant.APITypeFishAudio
 	case constant.ChannelTypeVLLM, constant.ChannelTypeSGLang:
 		apiType = constant.APITypeOpenAI
 	}

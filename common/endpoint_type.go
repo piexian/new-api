@@ -140,6 +140,12 @@ func GetEndpointTypesByChannelType(channelType int, modelName string) []constant
 		}
 	case constant.ChannelTypeSora:
 		endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAIVideo}
+	case constant.ChannelTypeFishAudio:
+		if constant.IsFishAudioTranscriptionModel(modelName) {
+			endpointTypes = []constant.EndpointType{constant.EndpointTypeAudioTranscription}
+		} else {
+			endpointTypes = []constant.EndpointType{constant.EndpointTypeAudioSpeech}
+		}
 	default:
 		if IsOpenAIDecisionsModel(modelName) {
 			endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAIDecisions}

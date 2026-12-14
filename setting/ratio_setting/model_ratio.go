@@ -561,6 +561,17 @@ var defaultModelRatio = map[string]float64{
 	"llama-4-maverick-17b-128e-instruct": 0.10, // $0.20/M input
 	// SenseNova
 	"sensenova-6.7-flash-lite": 0.0548, // ¥0.80/M input
+	// Fish Audio (TTS 按输入 UTF-8 字节计费: 1 byte = 1 prompt token; ASR 按时长折算: 1 min = 1000 tokens)
+	"s3-pro":           7.5,  // $15.00/M UTF-8 bytes
+	"s3-pro-free":      0,    // Free
+	"drama-3":          25.0, // $50.00/M UTF-8 bytes
+	"s2.1-pro":         7.5,  // $15.00/M UTF-8 bytes
+	"s2.1-pro-free":    0,    // Free (routed to s3-pro-free)
+	"s2-pro":           7.5,  // $15.00/M UTF-8 bytes
+	"s1":               7.5,  // $15.00/M UTF-8 bytes (deprecated, retiring 2026-12-31)
+	"transcribe-2-pro": 0.5,  // $0.06/hr launch promo ($0.001/min; $0.16/hr from 2027-01-01)
+	"transcribe-1-pro": 3.0,  // $0.36/hr ($0.006/min)
+	"transcribe-1":     3.0,  // $0.36/hr ($0.006/min, deprecated, retiring 2026-12-31)
 }
 
 var defaultModelPrice = map[string]float64{

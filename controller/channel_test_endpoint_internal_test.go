@@ -12,6 +12,7 @@ func TestNormalizeChannelTestEndpoint(t *testing.T) {
 	openAIChannel := &model.Channel{Type: constant.ChannelTypeOpenAI}
 	perplexityChannel := &model.Channel{Type: constant.ChannelTypePerplexity}
 	geminiChannel := &model.Channel{Type: constant.ChannelTypeGemini}
+	fishAudioChannel := &model.Channel{Type: constant.ChannelTypeFishAudio}
 
 	cases := []struct {
 		name         string
@@ -40,6 +41,10 @@ func TestNormalizeChannelTestEndpoint(t *testing.T) {
 		{"gemini native speech keeps channel endpoint", geminiChannel, "gemini-3.8-flash-tts", "", ""},
 		{"gemini native image keeps channel endpoint", geminiChannel, "gemini-3-pro-image", "", ""},
 		{"gemini native embeddings keeps channel endpoint", geminiChannel, "gemini-embedding-2", "", ""},
+		{"fish audio speech", fishAudioChannel, "s3-pro", "", string(constant.EndpointTypeAudioSpeech)},
+		{"fish audio free speech", fishAudioChannel, "s3-pro-free", "", string(constant.EndpointTypeAudioSpeech)},
+		{"fish audio drama speech", fishAudioChannel, "drama-3", "", string(constant.EndpointTypeAudioSpeech)},
+		{"fish audio transcription", fishAudioChannel, "transcribe-2-pro", "", string(constant.EndpointTypeAudioTranscription)},
 	}
 
 	for _, tc := range cases {

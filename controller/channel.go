@@ -17,6 +17,7 @@ import (
 	relaychannel "github.com/QuantumNous/new-api/relay/channel"
 	"github.com/QuantumNous/new-api/relay/channel/cloudflare"
 	"github.com/QuantumNous/new-api/relay/channel/cohere"
+	"github.com/QuantumNous/new-api/relay/channel/fishaudio"
 	"github.com/QuantumNous/new-api/relay/channel/gemini"
 	"github.com/QuantumNous/new-api/relay/channel/gmicloud"
 	"github.com/QuantumNous/new-api/relay/channel/minimax"
@@ -1543,6 +1544,13 @@ func FetchModels(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"data":    []string{"glm-5-2"},
+		})
+		return
+	}
+	if req.Type == constant.ChannelTypeFishAudio {
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"data":    fishaudio.ModelList,
 		})
 		return
 	}

@@ -79,7 +79,7 @@ func normalizeChannelTestEndpoint(channel *model.Channel, modelName, endpointTyp
 	if channel != nil && channel.Type == constant.ChannelTypeMiniMaxCode {
 		return string(constant.EndpointTypeAnthropic)
 	}
-	if channel != nil && channel.Type == constant.ChannelTypeOpenCode {
+	if channel != nil && (channel.Type == constant.ChannelTypeOpenCode || channel.Type == constant.ChannelTypeFishAudio) {
 		endpointTypes := common.GetEndpointTypesByChannelType(channel.Type, modelName)
 		if len(endpointTypes) > 0 {
 			return string(endpointTypes[0])
@@ -238,6 +238,13 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	if channel.Type == constant.ChannelTypeTypeSafe && constant.EndpointType(endpointType) != constant.EndpointTypeTypeSafe {
 		return testResult{
 			localErr: fmt.Errorf("TypeSafe channel only supports the typesafe (/v1/systemone) endpoint, got endpoint_type %q", endpointType),
+		}
+	}
+	if channel.Type == constant.ChannelTypeFishAudio &&
+		constant.EndpointType(endpointType) != constant.EndpointTypeAudioSpeech &&
+		constant.EndpointType(endpointType) != constant.EndpointTypeAudioTranscription {
+		return testResult{
+			localErr: fmt.Errorf("Fish Audio channel only supports audio-speech (/v1/audio/speech) and audio-transcription (/v1/audio/transcriptions) endpoints, got endpoint_type %q", endpointType),
 		}
 	}
 	// Gemini Interactions 独立渠道自动走 interactions 端点

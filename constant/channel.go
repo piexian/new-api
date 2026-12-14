@@ -79,6 +79,7 @@ const (
 	ChannelTypeVLLM               = 79
 	ChannelTypeSGLang             = 80
 	ChannelTypeMiniMaxCode        = 81
+	ChannelTypeFishAudio          = 82
 	ChannelTypeDummy              // this one is only for count, do not add any channel after this
 )
 
@@ -165,6 +166,7 @@ var ChannelBaseURLs = []string{
 	"http://localhost:8000",       //79 vLLM
 	"http://localhost:30000",      //80 SGLang
 	"https://agent.minimax.cn",    //81 MiniMax Code
+	FishAudioDefaultBaseURL,       //82 Fish Audio
 }
 
 var ChannelTypeNames = map[int]string{
@@ -246,6 +248,7 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeVLLM:               "vLLM",
 	ChannelTypeSGLang:             "SGLang",
 	ChannelTypeMiniMaxCode:        "MiniMax Code",
+	ChannelTypeFishAudio:          "Fish Audio",
 }
 
 func GetChannelTypeName(channelType int) string {

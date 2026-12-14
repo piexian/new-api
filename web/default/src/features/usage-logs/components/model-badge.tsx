@@ -118,6 +118,18 @@ function resolveModelProvider(modelName: string): ModelProvider | null {
   if (hasAny(['command-', 'cohere-'])) {
     return { icon: 'Cohere.Color', label: 'Cohere' }
   }
+  if (
+    hasAny([
+      's3-pro',
+      's2.1-pro',
+      's2-pro',
+      'drama-3',
+      'transcribe-',
+      'fish-audio/',
+    ])
+  ) {
+    return { icon: 'FishAudio', label: 'Fish Audio' }
+  }
 
   return null
 }

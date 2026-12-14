@@ -68,6 +68,7 @@ import {
   Groq,
   XiaomiMiMo,
   ZenMux,
+  FishAudio,
 } from '@lobehub/icons/es/icons';
 
 import {
@@ -340,6 +341,21 @@ export const getModelCategories = (() => {
         icon: <Yi.Color />,
         filter: (model) => model.model_name.toLowerCase().includes('yi'),
       },
+      fishaudio: {
+        label: 'Fish Audio',
+        icon: <FishAudio />,
+        filter: (model) => {
+          const name = model.model_name.toLowerCase();
+          return (
+            name.includes('s3-pro') ||
+            name.includes('s2.1-pro') ||
+            name.includes('s2-pro') ||
+            name.includes('drama-3') ||
+            name.includes('transcribe-') ||
+            name.includes('fish-audio/')
+          );
+        },
+      },
     };
 
     lastLocale = currentLocale;
@@ -449,6 +465,8 @@ export function getChannelIcon(channelType) {
       return <Cerebras.Color size={iconSize} />;
     case 74: // Groq
       return <Groq size={iconSize} />;
+    case 82: // Fish Audio
+      return <FishAudio size={iconSize} />;
     case 69: // Qwen Token Plan
       return (
         <img

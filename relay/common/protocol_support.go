@@ -274,7 +274,8 @@ func DefaultChannelProtocolSupport(channelType int, baseURL string, setting dto.
 		constant.ChannelTypeXunfeiMaaSImage,
 		constant.ChannelTypeCerebras,
 		constant.ChannelTypeMistralConsole,
-		constant.ChannelTypeTypeSafe:
+		constant.ChannelTypeTypeSafe,
+		constant.ChannelTypeFishAudio:
 		// 自有 adaptor 且上游无原生 /v1/responses（由 adaptor 自行降级或不支持）
 		return ResolvedProtocolSupport{
 			Chat:      true,
@@ -311,7 +312,8 @@ func UsesPrivateChatProtocol(channelType int) bool {
 		constant.ChannelTypeReplicate,
 		constant.ChannelTypeXunfeiMaaSImage,
 		constant.ChannelTypeMistralConsole,
-		constant.ChannelTypeTypeSafe:
+		constant.ChannelTypeTypeSafe,
+		constant.ChannelTypeFishAudio:
 		return true
 	default:
 		return false

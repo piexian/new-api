@@ -427,6 +427,22 @@ func TestGetEndpointTypesByChannelTypeForDecisions(t *testing.T) {
 	}
 }
 
+func TestGetEndpointTypesByChannelTypeForFishAudio(t *testing.T) {
+	t.Parallel()
+
+	tts := GetEndpointTypesByChannelType(constant.ChannelTypeFishAudio, "s3-pro")
+	wantTTS := []constant.EndpointType{constant.EndpointTypeAudioSpeech}
+	if !reflect.DeepEqual(tts, wantTTS) {
+		t.Fatalf("expected Fish Audio TTS endpoints %#v, got %#v", wantTTS, tts)
+	}
+
+	asr := GetEndpointTypesByChannelType(constant.ChannelTypeFishAudio, "transcribe-2-pro")
+	wantASR := []constant.EndpointType{constant.EndpointTypeAudioTranscription}
+	if !reflect.DeepEqual(asr, wantASR) {
+		t.Fatalf("expected Fish Audio ASR endpoints %#v, got %#v", wantASR, asr)
+	}
+}
+
 func TestDefaultEndpointInfoCoversGeneralTemplates(t *testing.T) {
 	t.Parallel()
 	tests := map[constant.EndpointType]string{
