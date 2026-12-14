@@ -48,6 +48,31 @@ func TestOpenAIDecisionsHandlerPassesThroughAndExtractsUsage(t *testing.T) {
 	}
 }
 
+func TestOpenAIDecisionsHandlerPassesThroughNamedAnswers(t *testing.T) {
+	c, recorder := newOpenAIDecisionsTestContext(t)
+	body := `{"model":"pplx-decider-v1.3","answers":{"safe_to_run":{"type":"noul","noul":0.003}},"usage":{"input_tokens":159,"output_tokens":1}}`
+	resp := &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(body)),
+	}
+
+	usage, apiErr := OpenAIDecisionsHandler(c, &relaycommon.RelayInfo{}, resp)
+	if apiErr != nil {
+		t.Fatalf("handler error: %v", apiErr)
+	}
+	billingUsage, ok := usage.(*kitdto.Usage)
+	if !ok || billingUsage == nil {
+		t.Fatalf("usage type = %T", usage)
+	}
+	if billingUsage.PromptTokens != 159 || billingUsage.CompletionTokens != 1 || billingUsage.TotalTokens != 160 {
+		t.Fatalf("usage = %+v, want prompt/completion/total 159/1/160", billingUsage)
+	}
+	if recorder.Body.String() != body {
+		t.Fatalf("response body changed: %s", recorder.Body.String())
+	}
+}
+
 func TestOpenAIDecisionsSystemOneHandlerReshapesResponse(t *testing.T) {
 	c, recorder := newOpenAIDecisionsTestContext(t)
 	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "gpt-6-luna"}}

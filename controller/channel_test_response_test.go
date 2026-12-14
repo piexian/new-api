@@ -191,3 +191,95 @@ func TestChannelReturnsUpstreamModel(t *testing.T) {
 		})
 	}
 }
+
+func TestChannelDecisionsEndpoints(t *testing.T) {
+	db := setupChannelStatusControllerTestDB(t)
+	previousLogEnabled := common.LogConsumeEnabled
+	common.LogConsumeEnabled = false
+	t.Cleanup(func() {
+		common.LogConsumeEnabled = previousLogEnabled
+	})
+	service.InitHttpClient()
+	userSetting, err := common.Marshal(dto.UserSetting{AcceptUnsetRatioModel: true})
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&model.User{
+		Id: 1, Username: "channel-decisions-test", Role: common.RoleRootUser, Group: "default", Status: common.UserStatusEnabled,
+		Setting: string(userSetting),
+	}).Error)
+
+	for _, tt := range []struct {
+		name               string
+		channelType        int
+		model              string
+		stream             bool
+		wantPath           string
+		wantState          bool
+		wantNamedQuestions bool
+		response           string
+	}{
+		{
+			name: "openai automatic and stream disabled", channelType: constant.ChannelTypeOpenAI, model: "gpt-6-luna", stream: true,
+			wantPath: "/v1/decisions",
+			response: `{"model":"gpt-6-luna","answers":[{"type":"predicate","name":"greeting","probability":0.95}],"usage":{"input_tokens":42,"output_tokens":0,"total_tokens":42}}`,
+		},
+		{
+			name: "gemini automatic", channelType: constant.ChannelTypeGemini, model: "gemini-decision-1",
+			wantPath: "/v1beta/decisions", wantNamedQuestions: true,
+			response: `{"answers":{"greeting":{"type":"noul","noul":0.95}},"usage":{"total_input_tokens":3,"total_output_tokens":0,"total_tokens":3}}`,
+		},
+		{
+			name: "nvidia on openai compatible", channelType: constant.ChannelTypeOpenAI, model: "perplexity-ai/pplx-decider-v1.3",
+			wantPath: "/v1/decisions", wantState: true, wantNamedQuestions: true,
+			response: `{"model":"pplx-decider-v1.3","answers":{"greeting":{"type":"noul","noul":0.95}},"usage":{"input_tokens":5,"output_tokens":1}}`,
+		},
+		{
+			name: "nvidia on perplexity", channelType: constant.ChannelTypePerplexity, model: "perplexity-ai/pplx-decider-v1.3",
+			wantPath: "/v1/decisions", wantState: true, wantNamedQuestions: true,
+			response: `{"model":"pplx-decider-v1.3","answers":{"greeting":{"type":"noul","noul":0.95}},"usage":{"input_tokens":5,"output_tokens":1}}`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				require.Equal(t, tt.wantPath, r.URL.Path)
+				var request map[string]any
+				require.NoError(t, common.DecodeJson(r.Body, &request))
+				require.Equal(t, tt.model, request["model"])
+				require.NotContains(t, request, "stream")
+				if tt.wantState {
+					require.Equal(t, "Hi", request["state"])
+					require.NotContains(t, request, "input")
+				} else {
+					require.Equal(t, "Hi", request["input"])
+					require.NotContains(t, request, "state")
+				}
+				if tt.wantNamedQuestions {
+					require.IsType(t, map[string]any{}, request["questions"])
+				} else {
+					require.IsType(t, []any{}, request["questions"])
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(tt.response))
+			}))
+			defer upstream.Close()
+
+			channel := &model.Channel{
+				Type: tt.channelType, Key: "test-key", Status: common.ChannelStatusEnabled,
+				Name: "decisions-test", Models: tt.model, Group: "default", BaseURL: &upstream.URL,
+			}
+			require.NoError(t, db.Create(channel).Error)
+
+			router := gin.New()
+			router.GET("/api/channel/test/:id", TestChannel)
+			w := httptest.NewRecorder()
+			path := "/api/channel/test/" + strconv.Itoa(channel.Id) + "?model=" + tt.model
+			if tt.stream {
+				path += "&stream=true"
+			}
+			router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+			require.Equal(t, http.StatusOK, w.Code)
+			var result map[string]any
+			require.NoError(t, common.Unmarshal(w.Body.Bytes(), &result))
+			require.Equal(t, true, result["success"], "response: %s", w.Body.String())
+		})
+	}
+}

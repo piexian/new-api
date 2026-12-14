@@ -10,6 +10,7 @@ import (
 func TestNormalizeChannelTestEndpoint(t *testing.T) {
 	cloudflareChannel := &model.Channel{Type: constant.ChannelCloudflare}
 	openAIChannel := &model.Channel{Type: constant.ChannelTypeOpenAI}
+	perplexityChannel := &model.Channel{Type: constant.ChannelTypePerplexity}
 	geminiChannel := &model.Channel{Type: constant.ChannelTypeGemini}
 
 	cases := []struct {
@@ -31,6 +32,11 @@ func TestNormalizeChannelTestEndpoint(t *testing.T) {
 		{"openai speech family", openAIChannel, "gpt-4o-mini-tts", "", string(constant.EndpointTypeAudioSpeech)},
 		{"openai transcription family", openAIChannel, "whisper-1", "", string(constant.EndpointTypeAudioTranscription)},
 		{"explicit endpoint wins", openAIChannel, "gpt-image-2", string(constant.EndpointTypeOpenAI), string(constant.EndpointTypeOpenAI)},
+		{"openai decisions automatic", openAIChannel, "gpt-6-luna", "", string(constant.EndpointTypeOpenAIDecisions)},
+		{"openai prefixed decisions automatic", perplexityChannel, "openai/gpt-6-luna", "", string(constant.EndpointTypeOpenAIDecisions)},
+		{"nvidia decisions automatic", openAIChannel, "perplexity-ai/pplx-decider-v1.3", "", string(constant.EndpointTypeOpenAIDecisions)},
+		{"nvidia decisions on perplexity", perplexityChannel, "perplexity-ai/pplx-decider-v1.3", "", string(constant.EndpointTypeOpenAIDecisions)},
+		{"gemini decisions automatic", geminiChannel, "Gemini-Decision-1", "", string(constant.EndpointTypeGeminiDecisions)},
 		{"gemini native speech keeps channel endpoint", geminiChannel, "gemini-3.8-flash-tts", "", ""},
 		{"gemini native image keeps channel endpoint", geminiChannel, "gemini-3-pro-image", "", ""},
 		{"gemini native embeddings keeps channel endpoint", geminiChannel, "gemini-embedding-2", "", ""},

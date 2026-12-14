@@ -6915,7 +6915,9 @@
     "Summary": "概要",
     "Total {{total}} records": "全 {{total}} 件",
     "UA changed {{count}}x": "UA変更 {{count}}回",
-    "View Details": "詳細を表示"
+    "View Details": "詳細を表示",
+    "OpenAI Decisions (/v1/decisions)": "OpenAI 判定 (/v1/decisions)",
+    "Gemini Decisions (/v1beta/decisions)": "Gemini 判定 (/v1beta/decisions)"
   },
   "Open external link?": "外部リンクを開きますか？",
   "This link will open in a new window. Do you want to continue?": "このリンクは新しいウィンドウで開きます。続行しますか？",

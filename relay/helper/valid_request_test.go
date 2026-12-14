@@ -54,3 +54,30 @@ func TestGetAndValidateResponsesRequestRejectsCompactModelOnResponses(t *testing
 		t.Fatalf("expected compact endpoint hint, got %v", err)
 	}
 }
+
+func TestGetAndValidateOpenAIDecisionsRequestAcceptsInputOrState(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name string
+		body string
+	}{
+		{"openai input", `{"model":"gpt-6-luna","input":"Hi","questions":[{"type":"predicate","instructions":"Greeting?"}]}`},
+		{"third party state", `{"model":"perplexity-ai/pplx-decider-v1.3","state":"Hi","questions":{"greeting":{"type":"noul","instructions":"Greeting?"}}}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/decisions", strings.NewReader(tt.body))
+			c.Request.Header.Set("Content-Type", "application/json")
+
+			request, err := GetAndValidateOpenAIDecisionsRequest(c)
+			if err != nil {
+				t.Fatalf("validate: %v", err)
+			}
+			if len(request.Input) == 0 && len(request.State) == 0 {
+				t.Fatal("expected input or state to be preserved")
+			}
+		})
+	}
+}

@@ -61,6 +61,8 @@ const ModelTestModal = ({
   const streamToggleDisabled = [
     'typesafe',
     'embeddings',
+    'openai-decisions',
+    'gemini-decisions',
     'image-generation',
     'jina-rerank',
     'openai-response-compact',
@@ -83,6 +85,7 @@ const ModelTestModal = ({
   const endpointTypeOptions = [
     { value: '', label: t('自动检测') },
     { value: 'openai', label: 'OpenAI (/v1/chat/completions)' },
+    { value: 'openai-decisions', label: 'OpenAI Decisions (/v1/decisions)' },
     { value: 'openai-response', label: 'OpenAI Response (/v1/responses)' },
     {
       value: 'openai-response-compact',
@@ -92,6 +95,10 @@ const ModelTestModal = ({
     {
       value: 'gemini',
       label: 'Gemini (/v1beta/models/{model}:generateContent)',
+    },
+    {
+      value: 'gemini-decisions',
+      label: 'Gemini Decisions (/v1beta/decisions)',
     },
     {
       value: 'gemini-interactions',

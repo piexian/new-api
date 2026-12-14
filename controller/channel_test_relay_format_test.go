@@ -21,6 +21,7 @@ func TestChannelTestEndpointRelayFormat(t *testing.T) {
 		want     types.RelayFormat
 	}{
 		{constant.EndpointTypeOpenAI, types.RelayFormatOpenAI},
+		{constant.EndpointTypeOpenAIDecisions, types.RelayFormatOpenAI},
 		{constant.EndpointTypeCohereChat, types.RelayFormatOpenAI},
 		{constant.EndpointTypeTypeSafe, types.RelayFormatTypeSafe},
 		{constant.EndpointTypeOpenAIResponse, types.RelayFormatOpenAIResponses},
@@ -69,6 +70,10 @@ func TestChannelTestNormalizedEndpointBuildsRelayInfo(t *testing.T) {
 		{"opencode JEV free automatic", constant.ChannelTypeOpenCode, "jev-1.13-free", "", types.RelayFormatTypeSafe},
 		{"opencode JEV explicit", constant.ChannelTypeOpenCode, "jev-1.13", "typesafe", types.RelayFormatTypeSafe},
 		{"opencode Responses automatic", constant.ChannelTypeOpenCode, "muse-spark-1.3", "", types.RelayFormatOpenAIResponses},
+		{"openai decisions automatic", constant.ChannelTypeOpenAI, "gpt-6-luna", "", types.RelayFormatOpenAI},
+		{"openai decisions explicit", constant.ChannelTypeOpenAI, "custom-decision-model", "openai-decisions", types.RelayFormatOpenAI},
+		{"nvidia decisions automatic", constant.ChannelTypeOpenAI, "perplexity-ai/pplx-decider-v1.3", "", types.RelayFormatOpenAI},
+		{"nvidia decisions on perplexity", constant.ChannelTypePerplexity, "perplexity-ai/pplx-decider-v1.3", "", types.RelayFormatOpenAI},
 		{"gemini decisions on interactions", constant.ChannelTypeGeminiInteractions, "gemini-decision-1", "", types.RelayFormatGemini},
 		{"gemini decisions on gemini", constant.ChannelTypeGemini, "gemini-decision-1", "", types.RelayFormatGemini},
 	}

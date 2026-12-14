@@ -57,6 +57,9 @@ func (a *Adaptor) GetRequestURL(info *relaycommon.RelayInfo) (string, error) {
 	if info.RelayMode == relayconstant.RelayModeResponses {
 		return fmt.Sprintf("%s/v1/responses", info.ChannelBaseUrl), nil
 	}
+	if info.RelayMode == relayconstant.RelayModeOpenAIDecisions {
+		return fmt.Sprintf("%s/v1/decisions", info.ChannelBaseUrl), nil
+	}
 	return fmt.Sprintf("%s/chat/completions", info.ChannelBaseUrl), nil
 }
 

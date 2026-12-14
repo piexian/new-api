@@ -182,6 +182,7 @@ function getLatestChannelTestCachePatch(
 const endpointTypeOptions: Array<{ value: string; label: string }> = [
   { value: 'auto', label: 'Auto detect (default)' },
   { value: 'openai', label: 'OpenAI (/v1/chat/completions)' },
+  { value: 'openai-decisions', label: 'OpenAI Decisions (/v1/decisions)' },
   { value: 'openai-response', label: 'OpenAI Responses (/v1/responses)' },
   {
     value: 'openai-response-compact',
@@ -191,6 +192,10 @@ const endpointTypeOptions: Array<{ value: string; label: string }> = [
   {
     value: 'gemini',
     label: 'Gemini (/v1beta/models/{model}:generateContent)',
+  },
+  {
+    value: 'gemini-decisions',
+    label: 'Gemini Decisions (/v1beta/decisions)',
   },
   {
     value: 'gemini-interactions',
@@ -233,6 +238,8 @@ const endpointSelectItemClass =
 const STREAM_INCOMPATIBLE_ENDPOINTS = new Set([
   'typesafe',
   'embeddings',
+  'openai-decisions',
+  'gemini-decisions',
   'gemini-embeddings',
   'image-generation',
   'image-edit',

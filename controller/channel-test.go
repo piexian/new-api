@@ -96,7 +96,10 @@ func normalizeChannelTestEndpoint(channel *model.Channel, modelName, endpointTyp
 			return string(constant.EndpointTypeEmbeddings)
 		}
 	}
-	if channel != nil && (channel.Type == constant.ChannelTypeGemini || channel.Type == constant.ChannelTypeGeminiInteractions) && strings.HasPrefix(modelName, "gemini-decision") {
+	if common.IsOpenAIDecisionsModel(modelName) {
+		return string(constant.EndpointTypeOpenAIDecisions)
+	}
+	if channel != nil && (channel.Type == constant.ChannelTypeGemini || channel.Type == constant.ChannelTypeGeminiInteractions) && kitdto.IsGeminiDecisionsModel(modelName) {
 		return string(constant.EndpointTypeGeminiDecisions)
 	}
 	// 原生协议渠道的媒体端点不是 OpenAI 形状，按模型族改端点会落到适配器不支持的分支
@@ -134,7 +137,7 @@ func inferMediaTestEndpoint(modelName string) string {
 func channelTestEndpointRelayFormat(endpointType constant.EndpointType) types.RelayFormat {
 	var relayFormat types.RelayFormat
 	switch endpointType {
-	case constant.EndpointTypeOpenAI, constant.EndpointTypeCohereChat:
+	case constant.EndpointTypeOpenAI, constant.EndpointTypeOpenAIDecisions, constant.EndpointTypeCohereChat:
 		relayFormat = types.RelayFormatOpenAI
 	case constant.EndpointTypeTypeSafe:
 		relayFormat = types.RelayFormatTypeSafe
@@ -225,7 +228,9 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	}
 
 	endpointType = normalizeChannelTestEndpoint(channel, testModel, endpointType)
-	if endpointType == string(constant.EndpointTypeTypeSafe) {
+	if endpointType == string(constant.EndpointTypeTypeSafe) ||
+		endpointType == string(constant.EndpointTypeOpenAIDecisions) ||
+		endpointType == string(constant.EndpointTypeGeminiDecisions) {
 		isStream = false
 	}
 
@@ -524,6 +529,17 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 				context:     c,
 				localErr:    errors.New("invalid gemini interactions request type"),
 				newAPIError: types.NewError(errors.New("invalid gemini interactions request type"), types.ErrorCodeConvertRequestFailed),
+			}
+		}
+	case relayconstant.RelayModeOpenAIDecisions:
+		// 原生 decisions 测试请求直接透传,与入站 relay 行为一致
+		if decisionsReq, ok := request.(*kitdto.OpenAIDecisionsRequest); ok {
+			convertedRequest = decisionsReq
+		} else {
+			return testResult{
+				context:     c,
+				localErr:    errors.New("invalid openai decisions request type"),
+				newAPIError: types.NewError(errors.New("invalid openai decisions request type"), types.ErrorCodeConvertRequestFailed),
 			}
 		}
 	case relayconstant.RelayModeDecisions:
@@ -1047,6 +1063,19 @@ func buildTestRequest(model string, endpointType string, channel *model.Channel,
 			return &kitdto.EmbeddingRequest{Model: model, Input: []any{"hello world"}}
 		case constant.EndpointTypeGeminiInteractions:
 			return &dto.GeminiInteractionsRequest{Model: model, Input: json.RawMessage(`"Hi"`)}
+		case constant.EndpointTypeOpenAIDecisions:
+			if common.IsOpenAIDecisionsStateModel(model) {
+				return &kitdto.OpenAIDecisionsRequest{
+					Model:     model,
+					State:     json.RawMessage(`"Hi"`),
+					Questions: json.RawMessage(`{"greeting":{"type":"noul","instructions":"Is the user greeting someone?"}}`),
+				}
+			}
+			return &kitdto.OpenAIDecisionsRequest{
+				Model:     model,
+				Input:     json.RawMessage(`"Hi"`),
+				Questions: json.RawMessage(`[{"type":"predicate","name":"greeting","instructions":"Is the user greeting someone?"}]`),
+			}
 		case constant.EndpointTypeGeminiDecisions:
 			return &kitdto.GeminiDecisionsRequest{Model: model, Input: json.RawMessage(`"Hi"`), Questions: json.RawMessage(`{"ok":{"type":"noul","instructions":"Is the user greeting someone?"}}`)}
 		case constant.EndpointTypeOpenAIVideo:

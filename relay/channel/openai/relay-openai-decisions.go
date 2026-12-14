@@ -1,6 +1,7 @@
 package openai
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -56,10 +57,17 @@ func OpenAIDecisionsSystemOneHandler(c *gin.Context, info *relaycommon.RelayInfo
 		service.IOCopyBytesGracefully(c, resp, responseBody)
 		return nil, nil
 	}
+	var answers []json.RawMessage
+	if len(parsed.Answers) > 0 {
+		if err := common.Unmarshal(parsed.Answers, &answers); err != nil {
+			service.IOCopyBytesGracefully(c, resp, responseBody)
+			return parsed.Usage.ToUsage(info.GetEstimatePromptTokens()), nil
+		}
+	}
 
 	response := dto.SystemOneResponse{
 		Model:   info.UpstreamModelName,
-		Answers: dto.SystemOneAnswersFromOpenAIDecisions(parsed.Answers),
+		Answers: dto.SystemOneAnswersFromOpenAIDecisions(answers),
 	}
 	if parsed.Usage != nil {
 		response.Usage = &dto.SystemOneUsage{

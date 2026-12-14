@@ -7,6 +7,7 @@ type EndpointType string
 
 const (
 	EndpointTypeOpenAI                EndpointType = "openai"
+	EndpointTypeOpenAIDecisions       EndpointType = "openai-decisions"
 	EndpointTypeOpenAIResponse        EndpointType = "openai-response"
 	EndpointTypeOpenAIResponseCompact EndpointType = "openai-response-compact"
 	EndpointTypeOpenAIAlphaSearch     EndpointType = "openai-alpha-search"

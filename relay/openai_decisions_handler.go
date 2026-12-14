@@ -32,11 +32,10 @@ func OpenAIDecisionsHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIE
 		return types.NewErrorWithStatusCode(fmt.Errorf("invalid request type, expected *kitdto.OpenAIDecisionsRequest, got %T", info.Request), types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
 
-	// Decisions 属于 OpenAI 原生端点,仅放行 OpenAI 渠道
-	if info.ChannelType != constant.ChannelTypeOpenAI {
-		return types.NewErrorWithStatusCode(fmt.Errorf("openai decisions API only supports openai channels, got channel type %d", info.ChannelType), types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+	// OpenAI 兼容渠道与 Perplexity 渠道可转发第三方 Decisions 实现。
+	if info.ApiType != constant.APITypeOpenAI && info.ApiType != constant.APITypePerplexity {
+		return types.NewErrorWithStatusCode(errors.New("openai decisions API is not supported by this channel"), types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
-
 	request, err := common.DeepCopy(decisionReq)
 	if err != nil {
 		return types.NewError(fmt.Errorf("failed to copy request to OpenAIDecisionsRequest: %w", err), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())

@@ -516,8 +516,8 @@ func GetAndValidateOpenAIDecisionsRequest(c *gin.Context) (*kitdto.OpenAIDecisio
 	if request.Model == "" {
 		return nil, errors.New("model is required")
 	}
-	if len(request.Input) == 0 {
-		return nil, errors.New("input is required")
+	if len(request.Input) == 0 && len(request.State) == 0 {
+		return nil, errors.New("input or state is required")
 	}
 	if len(request.Questions) == 0 {
 		return nil, errors.New("questions is required")

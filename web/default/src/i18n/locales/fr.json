@@ -6915,7 +6915,9 @@
     "Summary": "Résumé",
     "Total {{total}} records": "{{total}} enregistrements au total",
     "UA changed {{count}}x": "UA modifié {{count}}x",
-    "View Details": "Voir les détails"
+    "View Details": "Voir les détails",
+    "OpenAI Decisions (/v1/decisions)": "Décisions OpenAI (/v1/decisions)",
+    "Gemini Decisions (/v1beta/decisions)": "Décisions Gemini (/v1beta/decisions)"
   },
   "Open external link?": "Ouvrir le lien externe ?",
   "This link will open in a new window. Do you want to continue?": "Ce lien s’ouvrira dans une nouvelle fenêtre. Voulez-vous continuer ?",

@@ -129,6 +129,22 @@ func TestBuildTestRequestGeneralEndpointTemplates(t *testing.T) {
 	require.True(t, ok)
 }
 
+func TestBuildTestRequestDecisionsTemplates(t *testing.T) {
+	openAIReq := buildTestRequest("gpt-6-luna", string(constant.EndpointTypeOpenAIDecisions), nil, true).(*dto.OpenAIDecisionsRequest)
+	require.JSONEq(t, `"Hi"`, string(openAIReq.Input))
+	require.Empty(t, openAIReq.State)
+	require.JSONEq(t, `[{"type":"predicate","name":"greeting","instructions":"Is the user greeting someone?"}]`, string(openAIReq.Questions))
+
+	nvidiaReq := buildTestRequest("perplexity-ai/pplx-decider-v1.3", string(constant.EndpointTypeOpenAIDecisions), nil, true).(*dto.OpenAIDecisionsRequest)
+	require.JSONEq(t, `"Hi"`, string(nvidiaReq.State))
+	require.Empty(t, nvidiaReq.Input)
+	require.JSONEq(t, `{"greeting":{"type":"noul","instructions":"Is the user greeting someone?"}}`, string(nvidiaReq.Questions))
+
+	geminiReq := buildTestRequest("gemini-decision-1", string(constant.EndpointTypeGeminiDecisions), nil, true).(*dto.GeminiDecisionsRequest)
+	require.JSONEq(t, `"Hi"`, string(geminiReq.Input))
+	require.JSONEq(t, `{"ok":{"type":"noul","instructions":"Is the user greeting someone?"}}`, string(geminiReq.Questions))
+}
+
 func TestValidateChannelProxy(t *testing.T) {
 	tests := []struct {
 		name    string

@@ -400,12 +400,41 @@ func TestGetEndpointTypesByChannelTypeForXunfeiMaaSImage(t *testing.T) {
 	}
 }
 
+func TestGetEndpointTypesByChannelTypeForDecisions(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name        string
+		channelType int
+		model       string
+	}{
+		{"openai", constant.ChannelTypeOpenAI, "gpt-6-luna"},
+		{"openai prefixed", constant.ChannelTypePerplexity, "openai/gpt-6-luna"},
+		{"nvidia on openai compatible", constant.ChannelTypeOpenAI, "perplexity-ai/pplx-decider-v1.3"},
+		{"nvidia on perplexity", constant.ChannelTypePerplexity, "perplexity-ai/pplx-decider-v1.3"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			endpoints := GetEndpointTypesByChannelType(tt.channelType, tt.model)
+			if !reflect.DeepEqual(endpoints, []constant.EndpointType{constant.EndpointTypeOpenAIDecisions}) {
+				t.Fatalf("expected only OpenAI Decisions for %s, got %#v", tt.model, endpoints)
+			}
+		})
+	}
+
+	regular := GetEndpointTypesByChannelType(constant.ChannelTypeOpenAI, "gpt-5.6-luna")
+	if !reflect.DeepEqual(regular, []constant.EndpointType{constant.EndpointTypeOpenAI}) {
+		t.Fatalf("regular chat model must not use Decisions, got %#v", regular)
+	}
+}
+
 func TestDefaultEndpointInfoCoversGeneralTemplates(t *testing.T) {
 	t.Parallel()
 	tests := map[constant.EndpointType]string{
 		constant.EndpointTypeGemini:             "/v1beta/models/{model}:generateContent",
 		constant.EndpointTypeGeminiEmbeddings:   "/v1beta/models/{model}:embedContent",
 		constant.EndpointTypeGeminiInteractions: "/v1beta/interactions",
+		constant.EndpointTypeOpenAIDecisions:    "/v1/decisions",
+		constant.EndpointTypeGeminiDecisions:    "/v1beta/decisions",
 		constant.EndpointTypeImageEdit:          "/v1/images/edits",
 		constant.EndpointTypeVideoEdit:          "/v1/videos/edits",
 		constant.EndpointTypeVideoExtension:     "/v1/videos/extensions",

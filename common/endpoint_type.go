@@ -141,7 +141,9 @@ func GetEndpointTypesByChannelType(channelType int, modelName string) []constant
 	case constant.ChannelTypeSora:
 		endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAIVideo}
 	default:
-		if IsOpenAIResponseOnlyModel(modelName) {
+		if IsOpenAIDecisionsModel(modelName) {
+			endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAIDecisions}
+		} else if IsOpenAIResponseOnlyModel(modelName) {
 			endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAIResponse}
 		} else {
 			endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAI}

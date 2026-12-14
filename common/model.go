@@ -32,6 +32,17 @@ var (
 	}
 )
 
+// IsOpenAIDecisionsModel 判断模型是否使用 OpenAI 兼容的 Decisions 端点。
+func IsOpenAIDecisionsModel(modelName string) bool {
+	normalized := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(modelName)), "openai/")
+	return normalized == "gpt-6-luna" || IsOpenAIDecisionsStateModel(normalized)
+}
+
+// IsOpenAIDecisionsStateModel 判断模型是否使用 state 与具名 questions 的 Decisions 协议。
+func IsOpenAIDecisionsStateModel(modelName string) bool {
+	return strings.Contains(strings.ToLower(strings.TrimSpace(modelName)), "pplx-decider")
+}
+
 func IsOpenAIResponseOnlyModel(modelName string) bool {
 	for _, m := range OpenAIResponseOnlyModels {
 		if strings.Contains(modelName, m) {

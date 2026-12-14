@@ -8,6 +8,7 @@ type EndpointType = kit_types.EndpointType
 
 const (
 	EndpointTypeOpenAI                = kit_types.EndpointTypeOpenAI
+	EndpointTypeOpenAIDecisions       = kit_types.EndpointTypeOpenAIDecisions
 	EndpointTypeOpenAIResponse        = kit_types.EndpointTypeOpenAIResponse
 	EndpointTypeOpenAIResponseCompact = kit_types.EndpointTypeOpenAIResponseCompact
 	EndpointTypeOpenAIAlphaSearch     = kit_types.EndpointTypeOpenAIAlphaSearch

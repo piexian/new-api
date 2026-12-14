@@ -6915,7 +6915,9 @@
     "Summary": "Сводка",
     "Total {{total}} records": "Всего записей: {{total}}",
     "UA changed {{count}}x": "UA изменен {{count}} раз",
-    "View Details": "Подробнее"
+    "View Details": "Подробнее",
+    "OpenAI Decisions (/v1/decisions)": "Решения OpenAI (/v1/decisions)",
+    "Gemini Decisions (/v1beta/decisions)": "Решения Gemini (/v1beta/decisions)"
   },
   "Open external link?": "Открыть внешнюю ссылку?",
   "This link will open in a new window. Do you want to continue?": "Ссылка откроется в новом окне. Продолжить?",

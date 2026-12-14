@@ -6915,7 +6915,9 @@
     "Summary": "摘要",
     "Total {{total}} records": "共 {{total}} 筆記錄",
     "UA changed {{count}}x": "UA 變更 {{count}} 次",
-    "View Details": "檢視詳情"
+    "View Details": "檢視詳情",
+    "OpenAI Decisions (/v1/decisions)": "OpenAI 決策 (/v1/decisions)",
+    "Gemini Decisions (/v1beta/decisions)": "Gemini 決策 (/v1beta/decisions)"
   },
   "Open external link?": "開啟外部連結？",
   "This link will open in a new window. Do you want to continue?": "此連結將在新視窗中開啟。是否繼續？",

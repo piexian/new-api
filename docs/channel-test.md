@@ -6,3 +6,4 @@
 - Gemini、Anthropic、Codex 等原生协议渠道保持渠道自身的端点判定，不做模型族推断，避免落到适配器不支持的 OpenAI 媒体端点上。
 - 渠道没有配置任何模型时测试直接跳过：计入 `skipped`，不计失败，也不会触发自动禁用。
 - 媒体模型识别与端点推断在 `common/channel_test_model.go` 与 `controller/channel-test.go` 中维护；新增渠道类型若模型族命名特殊，需同步补充。
+- Decisions 模型自动使用对应原生端点；OpenAI `gpt-6-luna` 发送 `input` 与问题数组，NVIDIA `pplx-decider-*` 发送 `state` 与具名问题，二者均不支持流式测试。

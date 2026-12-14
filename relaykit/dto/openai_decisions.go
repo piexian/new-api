@@ -8,10 +8,11 @@ import (
 )
 
 // OpenAIDecisionsRequest 是 OpenAI Decisions API(POST /v1/decisions)的请求信封。
-// input 与 questions 原样透传,只强校验 model 供渠道分发与计费。
+// input/state 与 questions 原样透传,只强校验 model 供渠道分发与计费。
 type OpenAIDecisionsRequest struct {
 	Model     string          `json:"model,omitempty"`
 	Input     json.RawMessage `json:"input,omitempty"`
+	State     json.RawMessage `json:"state,omitempty"`
 	Questions json.RawMessage `json:"questions,omitempty"`
 }
 
@@ -40,9 +41,9 @@ func (r *OpenAIDecisionsRequest) GetTokenCountMeta() *types.TokenCountMeta {
 	}
 }
 
-// OpenAIDecisionsResponse 对齐官方 Decision 返回;answers 原样透传(数组,按题序回显 name)。
+// OpenAIDecisionsResponse 兼容 OpenAI 的 answers 数组与第三方的具名 answers 对象。
 type OpenAIDecisionsResponse struct {
-	Answers []json.RawMessage     `json:"answers,omitempty"`
+	Answers json.RawMessage       `json:"answers,omitempty"`
 	Model   string                `json:"model,omitempty"`
 	Usage   *OpenAIDecisionsUsage `json:"usage,omitempty"`
 }
@@ -75,10 +76,14 @@ func (u *OpenAIDecisionsUsage) ToUsage(fallbackPromptTokens int) *Usage {
 	if promptTokens <= 0 && fallbackPromptTokens > 0 {
 		promptTokens = fallbackPromptTokens
 	}
+	totalTokens := u.TotalTokens
+	if totalTokens <= 0 {
+		totalTokens = promptTokens + u.OutputTokens
+	}
 	usage := &Usage{
 		PromptTokens:     promptTokens,
 		CompletionTokens: u.OutputTokens,
-		TotalTokens:      u.TotalTokens,
+		TotalTokens:      totalTokens,
 	}
 	usage.PromptTokensDetails.CachedTokens = u.InputTokensDetails.CachedTokens
 	usage.PromptTokensDetails.CacheWriteTokens = u.InputTokensDetails.CacheWriteTokens
