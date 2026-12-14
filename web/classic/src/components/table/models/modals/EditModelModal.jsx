@@ -44,6 +44,7 @@ const { Text, Title } = Typography;
 // Example endpoint template for quick fill
 const ENDPOINT_TEMPLATE = {
   openai: { path: '/v1/chat/completions', method: 'POST' },
+  'openai-decisions': { path: '/v1/decisions', method: 'POST' },
   'openai-response': { path: '/v1/responses', method: 'POST' },
   'openai-response-compact': { path: '/v1/responses/compact', method: 'POST' },
   anthropic: { path: '/v1/messages', method: 'POST' },
@@ -56,6 +57,7 @@ const ENDPOINT_TEMPLATE = {
     path: '/v1beta/interactions',
     method: 'POST',
   },
+  'gemini-decisions': { path: '/v1beta/decisions', method: 'POST' },
   typesafe: { path: '/v1/systemone', method: 'POST' },
   'jina-rerank': { path: '/v1/rerank', method: 'POST' },
   'image-generation': { path: '/v1/images/generations', method: 'POST' },

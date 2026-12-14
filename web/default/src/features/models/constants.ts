@@ -121,6 +121,7 @@ export const ENDPOINT_TEMPLATES: Record<
   { path: string; method: string }
 > = {
   openai: { path: '/v1/chat/completions', method: 'POST' },
+  'openai-decisions': { path: '/v1/decisions', method: 'POST' },
   'openai-response': { path: '/v1/responses', method: 'POST' },
   'openai-response-compact': { path: '/v1/responses/compact', method: 'POST' },
   anthropic: { path: '/v1/messages', method: 'POST' },
@@ -133,6 +134,7 @@ export const ENDPOINT_TEMPLATES: Record<
     path: '/v1beta/interactions',
     method: 'POST',
   },
+  'gemini-decisions': { path: '/v1beta/decisions', method: 'POST' },
   typesafe: {
     path: '/v1/systemone',
     method: 'POST',
