@@ -5578,7 +5578,14 @@
     "确认强制下线全部会话？": "Force sign out all sessions?",
     "访问令牌已吊销": "Access token revoked",
     "资源": "Resource",
-    "路由": "Route"
+    "路由": "Route",
+    "身份验证": "Authentication",
+    "凭证": "Credential",
+    "会话": "Session",
+    "财务": "Finance",
+    "数据访问": "Data access",
+    "风控": "Risk control",
+    "需进一步验证": "Verification required"
   },
   "RPM/并发": "RPM / Concurrency",
   "[\"vip\", \"svip\"]": "[\"vip\", \"svip\"]",

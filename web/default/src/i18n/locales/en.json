@@ -6917,7 +6917,14 @@
     "UA changed {{count}}x": "UA changed {{count}}x",
     "View Details": "View Details",
     "OpenAI Decisions (/v1/decisions)": "OpenAI Decisions (/v1/decisions)",
-    "Gemini Decisions (/v1beta/decisions)": "Gemini Decisions (/v1beta/decisions)"
+    "Gemini Decisions (/v1beta/decisions)": "Gemini Decisions (/v1beta/decisions)",
+    "Credential": "Credential",
+    "Administration": "Administration",
+    "Data Access": "Data Access",
+    "Risk Control": "Risk Control",
+    "Failure": "Failure",
+    "Blocked": "Blocked",
+    "Challenge": "Verification required"
   },
   "Open external link?": "Open external link?",
   "This link will open in a new window. Do you want to continue?": "This link will open in a new window. Do you want to continue?",

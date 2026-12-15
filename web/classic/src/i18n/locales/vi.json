@@ -5971,7 +5971,13 @@
     "确认强制下线全部会话？": "Buộc đăng xuất tất cả phiên?",
     "访问令牌已吊销": "Đã thu hồi mã truy cập",
     "资源": "Tài nguyên",
-    "路由": "Tuyến"
+    "路由": "Tuyến",
+    "身份验证": "Xác thực",
+    "凭证": "Thông tin xác thực",
+    "会话": "Phiên",
+    "数据访问": "Truy cập dữ liệu",
+    "风控": "Kiểm soát rủi ro",
+    "需进一步验证": "Cần xác minh thêm"
   },
   "RPM/并发": "RPM / Đồng thời",
   "[\"vip\", \"svip\"]": "[\"vip\", \"svip\"]",

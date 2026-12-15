@@ -6917,7 +6917,14 @@
     "UA changed {{count}}x": "UA đổi {{count}} lần",
     "View Details": "Xem chi tiết",
     "OpenAI Decisions (/v1/decisions)": "Quyết định OpenAI (/v1/decisions)",
-    "Gemini Decisions (/v1beta/decisions)": "Quyết định Gemini (/v1beta/decisions)"
+    "Gemini Decisions (/v1beta/decisions)": "Quyết định Gemini (/v1beta/decisions)",
+    "Credential": "Thông tin xác thực",
+    "Administration": "Quản trị",
+    "Data Access": "Truy cập dữ liệu",
+    "Risk Control": "Kiểm soát rủi ro",
+    "Failure": "Thất bại",
+    "Blocked": "Đã chặn",
+    "Challenge": "Cần xác minh thêm"
   },
   "Open external link?": "Mở liên kết bên ngoài?",
   "This link will open in a new window. Do you want to continue?": "Liên kết này sẽ mở trong cửa sổ mới. Bạn có muốn tiếp tục không?",

@@ -512,6 +512,9 @@ export interface AuditEvent {
   http_status: number
   summary: string
   details: string
+  action_label?: string
+  auth_method_label?: string
+  resource_type_label?: string
 }
 
 export interface GetAuditEventsParams {

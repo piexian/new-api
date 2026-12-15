@@ -5476,7 +5476,14 @@
     "确认强制下线全部会话？": "Déconnecter toutes les sessions ?",
     "访问令牌已吊销": "Jeton d'accès révoqué",
     "资源": "Ressource",
-    "路由": "Route"
+    "路由": "Route",
+    "身份验证": "Authentification",
+    "凭证": "Identifiant",
+    "会话": "Session",
+    "财务": "Finance",
+    "数据访问": "Accès aux données",
+    "风控": "Contrôle des risques",
+    "需进一步验证": "Vérification requise"
   },
   "RPM/并发": "RPM / Concurrence",
   "[\"vip\", \"svip\"]": "[\"vip\", \"svip\"]",

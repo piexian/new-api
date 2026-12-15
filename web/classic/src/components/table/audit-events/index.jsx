@@ -55,6 +55,25 @@ const CATEGORY_OPTIONS = [
 
 const OUTCOME_OPTIONS = ['success', 'failure', 'blocked', 'challenge', 'error'];
 
+const CATEGORY_LABEL_KEYS = {
+  auth: '身份验证',
+  credential: '凭证',
+  account: '账户',
+  session: '会话',
+  admin: '管理',
+  finance: '财务',
+  data_access: '数据访问',
+  risk: '风控',
+};
+
+const OUTCOME_LABEL_KEYS = {
+  success: '成功',
+  failure: '失败',
+  blocked: '已拦截',
+  challenge: '需进一步验证',
+  error: '异常',
+};
+
 const EMPTY_FILTERS = {
   category: '',
   outcome: '',
@@ -162,7 +181,9 @@ const AuditEventsTable = () => {
       title: t('分类'),
       dataIndex: 'category',
       width: 110,
-      render: (val) => <Tag size='small'>{val || '-'}</Tag>,
+      render: (val) => (
+        <Tag size='small'>{val ? t(CATEGORY_LABEL_KEYS[val] ?? val) : '-'}</Tag>
+      ),
     },
     {
       title: t('结果'),
@@ -170,7 +191,7 @@ const AuditEventsTable = () => {
       width: 95,
       render: (val) => (
         <Tag color={outcomeTagColor(val)} size='small'>
-          {val || '-'}
+          {val ? t(OUTCOME_LABEL_KEYS[val] ?? val) : '-'}
         </Tag>
       ),
     },
@@ -178,7 +199,9 @@ const AuditEventsTable = () => {
       title: t('动作'),
       dataIndex: 'action',
       width: 190,
-      render: (val) => <Text className='font-mono text-xs'>{val || '-'}</Text>,
+      render: (val, record) => (
+        <Text className='text-xs'>{record.action_label || val || '-'}</Text>
+      ),
     },
     {
       title: t('操作者'),
@@ -244,7 +267,7 @@ const AuditEventsTable = () => {
               showClear
               style={{ width: 135 }}
               optionList={CATEGORY_OPTIONS.map((cat) => ({
-                label: cat,
+                label: t(CATEGORY_LABEL_KEYS[cat] ?? cat),
                 value: cat,
               }))}
             />
@@ -256,7 +279,10 @@ const AuditEventsTable = () => {
               placeholder={t('全部结果')}
               showClear
               style={{ width: 120 }}
-              optionList={OUTCOME_OPTIONS.map((o) => ({ label: o, value: o }))}
+              optionList={OUTCOME_OPTIONS.map((o) => ({
+                label: t(OUTCOME_LABEL_KEYS[o] ?? o),
+                value: o,
+              }))}
             />
             <Input
               value={filters.action}
@@ -384,12 +410,20 @@ const AuditEventsTable = () => {
               </div>
               <div>
                 <Text type='tertiary'>{t('动作')}: </Text>
-                <Text className='font-mono'>{selectedEvent.action || '-'}</Text>
+                <Text>
+                  {selectedEvent.action_label || '-'}
+                  <Text className='font-mono' type='tertiary'>
+                    {' '}
+                    {selectedEvent.action}
+                  </Text>
+                </Text>
               </div>
               <div>
                 <Text type='tertiary'>{t('认证方式')}: </Text>
                 <Text className='font-mono'>
-                  {selectedEvent.auth_method || '-'}
+                  {selectedEvent.auth_method_label ||
+                    selectedEvent.auth_method ||
+                    '-'}
                 </Text>
               </div>
               <div>
@@ -411,7 +445,7 @@ const AuditEventsTable = () => {
                 <Text className='font-mono'>{selectedEvent.ip || '-'}</Text>
               </div>
               <div>
-                <Text type='tertiary'>Peer IP: </Text>
+                <Text type='tertiary'>{t('对端 IP')}: </Text>
                 <Text className='font-mono'>
                   {selectedEvent.peer_ip || '-'}
                 </Text>
@@ -432,7 +466,7 @@ const AuditEventsTable = () => {
                 <Text type='tertiary'>{t('资源')}: </Text>
                 <Text className='font-mono'>
                   {selectedEvent.resource_type
-                    ? `${selectedEvent.resource_type}:${selectedEvent.resource_id}`
+                    ? `${selectedEvent.resource_type_label || selectedEvent.resource_type}:${selectedEvent.resource_id}`
                     : '-'}
                 </Text>
               </div>

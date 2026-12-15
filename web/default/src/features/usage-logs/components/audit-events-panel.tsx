@@ -71,6 +71,25 @@ const OUTCOME_OPTIONS = [
   'error',
 ] as const
 
+const CATEGORY_LABEL_KEYS: Record<string, string> = {
+  auth: 'Authentication',
+  credential: 'Credential',
+  account: 'Account',
+  session: 'Session',
+  admin: 'Administration',
+  finance: 'Finance',
+  data_access: 'Data Access',
+  risk: 'Risk Control',
+}
+
+const OUTCOME_LABEL_KEYS: Record<string, string> = {
+  success: 'Success',
+  failure: 'Failure',
+  blocked: 'Blocked',
+  challenge: 'Challenge',
+  error: 'Error',
+}
+
 interface FilterState {
   category: string
   outcome: string
@@ -227,7 +246,7 @@ export function AuditEventsPanel() {
         </TableCell>
         <TableCell>
           <Badge variant='secondary' className='font-mono text-xs'>
-            {event.category}
+            {t(CATEGORY_LABEL_KEYS[event.category] ?? event.category)}
           </Badge>
         </TableCell>
         <TableCell>
@@ -235,10 +254,12 @@ export function AuditEventsPanel() {
             variant='outline'
             className={`font-mono text-xs ${outcomeBadgeClass(event.outcome)}`}
           >
-            {event.outcome}
+            {t(OUTCOME_LABEL_KEYS[event.outcome] ?? event.outcome)}
           </Badge>
         </TableCell>
-        <TableCell className='font-mono text-xs'>{event.action}</TableCell>
+        <TableCell className='text-xs'>
+          {event.action_label || event.action}
+        </TableCell>
         <TableCell className='text-xs'>
           {event.actor_username || event.actor_user_id > 0 ? (
             <div>
@@ -309,7 +330,7 @@ export function AuditEventsPanel() {
             <SelectItem value='all'>{t('All Categories')}</SelectItem>
             {CATEGORY_OPTIONS.map((cat) => (
               <SelectItem key={cat} value={cat}>
-                {cat}
+                {t(CATEGORY_LABEL_KEYS[cat] ?? cat)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -328,7 +349,7 @@ export function AuditEventsPanel() {
             <SelectItem value='all'>{t('All Outcomes')}</SelectItem>
             {OUTCOME_OPTIONS.map((outcome) => (
               <SelectItem key={outcome} value={outcome}>
-                {outcome}
+                {t(OUTCOME_LABEL_KEYS[outcome] ?? outcome)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -468,7 +489,7 @@ export function AuditEventsPanel() {
           <DialogHeader className='border-b px-4 py-3'>
             <DialogTitle>{t('Audit Event Details')}</DialogTitle>
             <DialogDescription className='font-mono text-xs'>
-              {selectedEvent?.action}
+              {selectedEvent?.action_label || selectedEvent?.action}
             </DialogDescription>
           </DialogHeader>
           {selectedEvent && (
@@ -495,7 +516,24 @@ export function AuditEventsPanel() {
                     {t('Category')} / {t('Outcome')}:{' '}
                   </span>
                   <span className='font-mono'>
-                    {selectedEvent.category} / {selectedEvent.outcome}
+                    {t(
+                      CATEGORY_LABEL_KEYS[selectedEvent.category] ??
+                        selectedEvent.category
+                    )}{' '}
+                    /{' '}
+                    {t(
+                      OUTCOME_LABEL_KEYS[selectedEvent.outcome] ??
+                        selectedEvent.outcome
+                    )}
+                  </span>
+                </div>
+                <div>
+                  <span className='text-muted-foreground'>{t('Action')}: </span>
+                  <span>
+                    {selectedEvent.action_label || '-'}
+                    <span className='text-muted-foreground ml-1 font-mono'>
+                      {selectedEvent.action}
+                    </span>
                   </span>
                 </div>
                 <div>
@@ -503,7 +541,9 @@ export function AuditEventsPanel() {
                     {t('Auth Method')}:{' '}
                   </span>
                   <span className='font-mono'>
-                    {selectedEvent.auth_method || '-'}
+                    {selectedEvent.auth_method_label ||
+                      selectedEvent.auth_method ||
+                      '-'}
                   </span>
                 </div>
                 <div>
@@ -556,7 +596,7 @@ export function AuditEventsPanel() {
                   </span>
                   <span className='font-mono'>
                     {selectedEvent.resource_type
-                      ? `${selectedEvent.resource_type}:${selectedEvent.resource_id}`
+                      ? `${selectedEvent.resource_type_label || selectedEvent.resource_type}:${selectedEvent.resource_id}`
                       : '-'}
                   </span>
                 </div>

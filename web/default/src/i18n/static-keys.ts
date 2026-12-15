@@ -623,4 +623,12 @@ export const STATIC_I18N_KEYS = [
   // Audit events section
   'Audit Events',
   'Inspect append-only security and operation audit records',
+  'Authentication',
+  'Credential',
+  'Administration',
+  'Data Access',
+  'Risk Control',
+  'Failure',
+  'Blocked',
+  'Challenge',
 ] as const

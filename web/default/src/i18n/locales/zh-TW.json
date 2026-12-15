@@ -6917,7 +6917,14 @@
     "UA changed {{count}}x": "UA 變更 {{count}} 次",
     "View Details": "檢視詳情",
     "OpenAI Decisions (/v1/decisions)": "OpenAI 決策 (/v1/decisions)",
-    "Gemini Decisions (/v1beta/decisions)": "Gemini 決策 (/v1beta/decisions)"
+    "Gemini Decisions (/v1beta/decisions)": "Gemini 決策 (/v1beta/decisions)",
+    "Credential": "憑證",
+    "Administration": "管理",
+    "Data Access": "資料存取",
+    "Risk Control": "風控",
+    "Failure": "失敗",
+    "Blocked": "已攔截",
+    "Challenge": "需進一步驗證"
   },
   "Open external link?": "開啟外部連結？",
   "This link will open in a new window. Do you want to continue?": "此連結將在新視窗中開啟。是否繼續？",
