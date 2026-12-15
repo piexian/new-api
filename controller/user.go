@@ -460,7 +460,6 @@ func Logout(c *gin.Context) {
 			TargetUsername: username,
 			ResourceType:   "session",
 			ResourceId:     sessionId,
-			Summary:        "User logged out",
 			Details: model.EncodeAuditDetails(map[string]interface{}{
 				"session_id": sessionId,
 				"revoked":    revoked,
@@ -603,9 +602,9 @@ func Register(c *gin.Context) {
 		TargetUsername: insertedUser.Username,
 		ResourceType:   "user",
 		ResourceId:     strconv.Itoa(insertedUser.Id),
-		Summary:        fmt.Sprintf("User %s registered", insertedUser.Username),
 		Details: model.EncodeAuditDetails(map[string]interface{}{
-			"email": insertedUser.Email,
+			"email":    insertedUser.Email,
+			"username": insertedUser.Username,
 		}),
 	})
 	// 生成默认令牌
@@ -1519,7 +1518,6 @@ func UpdateSelf(c *gin.Context) {
 			TargetUsername: cleanUser.Username,
 			ResourceType:   "user",
 			ResourceId:     strconv.Itoa(cleanUser.Id),
-			Summary:        fmt.Sprintf("Username changed from %s to %s", currentUser.Username, cleanUser.Username),
 			Details: model.EncodeAuditDetails(map[string]interface{}{
 				"from": currentUser.Username,
 				"to":   cleanUser.Username,

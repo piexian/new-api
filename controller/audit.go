@@ -91,7 +91,7 @@ func markAuditLogged(c *gin.Context) {
 }
 
 // recordAuditEvent 直接向独立只追加的 audit_events 表写入一条结构化安全审计事件，
-// 自动补齐请求级上下文（操作者、IP、peer_ip、cf_ray、UA、RequestId、路由）。
+// 自动补齐请求级上下文（操作者、IP、peer_ip、cf_ray、UA、RequestId、路由），摘要为空时按 details 与动作模板生成。
 func recordAuditEvent(c *gin.Context, event model.AuditEvent) {
 	if c != nil {
 		if event.ActorUserId == 0 {
@@ -135,6 +135,9 @@ func recordAuditEvent(c *gin.Context, event model.AuditEvent) {
 		if event.HttpStatus == 0 && c.Writer != nil {
 			event.HttpStatus = c.Writer.Status()
 		}
+	}
+	if event.Summary == "" {
+		event.Summary = model.RenderAuditSummaryFromDetails(event.Action, event.Details, model.LogLanguageEN)
 	}
 	model.RecordAuditEvent(event)
 }
@@ -221,6 +224,7 @@ func GetAuditEvents(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	model.LocalizeAuditEvents(items, resolveRequestLogLanguage(c))
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(items)
 	common.ApiSuccess(c, pageInfo)
@@ -256,6 +260,7 @@ func GetSelfAuditEvents(c *gin.Context) {
 		item.PeerIP = ""
 		item.CloudflareRay = ""
 	}
+	model.LocalizeAuditEvents(items, resolveRequestLogLanguage(c))
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(items)
 	common.ApiSuccess(c, pageInfo)

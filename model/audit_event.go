@@ -60,6 +60,10 @@ type AuditEvent struct {
 	HttpStatus     int    `json:"http_status" gorm:"default:0"`
 	Summary        string `json:"summary" gorm:"type:text"`
 	Details        string `json:"details" gorm:"type:text"`
+	// 标签字段只在接口返回时按查看者语言填充，不落库。
+	ActionLabel       string `json:"action_label,omitempty" gorm:"-"`
+	AuthMethodLabel   string `json:"auth_method_label,omitempty" gorm:"-"`
+	ResourceTypeLabel string `json:"resource_type_label,omitempty" gorm:"-"`
 }
 
 func (AuditEvent) TableName() string {

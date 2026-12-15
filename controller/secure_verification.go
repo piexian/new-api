@@ -127,7 +127,6 @@ func UniversalVerify(c *gin.Context) {
 			Outcome:      model.AuditOutcomeFailure,
 			TargetUserId: userId,
 			ResourceType: "user",
-			Summary:      fmt.Sprintf("Secure verification failed (%s)", verifyMethod),
 			Details:      model.EncodeAuditDetails(map[string]interface{}{"method": verifyMethod}),
 		})
 		common.ApiError(c, fmt.Errorf("验证失败，请检查验证码"))
@@ -149,7 +148,6 @@ func UniversalVerify(c *gin.Context) {
 		Outcome:      model.AuditOutcomeSuccess,
 		TargetUserId: userId,
 		ResourceType: "user",
-		Summary:      fmt.Sprintf("Secure verification succeeded (%s)", verifyMethod),
 		Details:      model.EncodeAuditDetails(map[string]interface{}{"method": verifyMethod}),
 	})
 

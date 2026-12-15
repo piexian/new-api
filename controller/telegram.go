@@ -90,7 +90,6 @@ func TelegramLogin(c *gin.Context) {
 			Action:     "auth.telegram_failure",
 			Outcome:    model.AuditOutcomeFailure,
 			AuthMethod: "telegram",
-			Summary:    "Telegram login authorization failed",
 			Details:    model.EncodeAuditDetails(map[string]interface{}{"reason": "invalid_signature"}),
 		})
 		c.JSON(200, gin.H{
@@ -107,7 +106,6 @@ func TelegramLogin(c *gin.Context) {
 			Action:     "auth.telegram_failure",
 			Outcome:    model.AuditOutcomeFailure,
 			AuthMethod: "telegram",
-			Summary:    "Telegram login failed: user not found",
 			Details:    model.EncodeAuditDetails(map[string]interface{}{"reason": "user_not_found"}),
 		})
 		c.JSON(200, gin.H{
@@ -129,7 +127,6 @@ func TelegramLogin(c *gin.Context) {
 			TargetUsername: user.Username,
 			ResourceType:   "user",
 			ResourceId:     strconv.Itoa(user.Id),
-			Summary:        "Telegram login blocked: account disabled",
 			Details:        model.EncodeAuditDetails(map[string]interface{}{"reason": model.LoginAuditReasonAccountDisabled}),
 		})
 		apiDisabledUser(c, &user)

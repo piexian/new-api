@@ -27,7 +27,6 @@ func GetAllRedemptions(c *gin.Context) {
 		Action:       "data_access.redemptions_view",
 		Outcome:      model.AuditOutcomeSuccess,
 		ResourceType: "redemption",
-		Summary:      "Viewed redemption code list",
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"type":           c.Query("type"),
 			"returned_count": len(redemptions),
@@ -52,7 +51,6 @@ func SearchRedemptions(c *gin.Context) {
 		Action:       "data_access.redemptions_view",
 		Outcome:      model.AuditOutcomeSuccess,
 		ResourceType: "redemption",
-		Summary:      "Searched redemption codes",
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"type":           c.Query("type"),
 			"returned_count": len(redemptions),
@@ -81,7 +79,6 @@ func GetRedemption(c *gin.Context) {
 		Outcome:      model.AuditOutcomeSuccess,
 		ResourceType: "redemption",
 		ResourceId:   strconv.Itoa(id),
-		Summary:      "Viewed redemption code detail",
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"redemption_id": id,
 			"name":          redemption.Name,

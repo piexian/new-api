@@ -367,7 +367,6 @@ func PasskeyLoginFinish(c *gin.Context) {
 			Action:     "auth.passkey_failure",
 			Outcome:    model.AuditOutcomeFailure,
 			AuthMethod: "passkey",
-			Summary:    "Passkey login verification failed",
 			Details:    model.EncodeAuditDetails(map[string]interface{}{"rp_id": rpID}),
 		})
 		apiPasskeyError(c, err)
@@ -399,7 +398,6 @@ func PasskeyLoginFinish(c *gin.Context) {
 			TargetUsername: modelUser.Username,
 			ResourceType:   "user",
 			ResourceId:     strconv.Itoa(modelUser.Id),
-			Summary:        "Passkey login blocked: account disabled",
 			Details:        model.EncodeAuditDetails(map[string]interface{}{"reason": model.LoginAuditReasonAccountDisabled}),
 		})
 		apiDisabledUser(c, modelUser)

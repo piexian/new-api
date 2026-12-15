@@ -180,7 +180,6 @@ func HandleOAuth(c *gin.Context) {
 			Action:     "auth.oauth_blocked",
 			Outcome:    model.AuditOutcomeBlocked,
 			AuthMethod: "oauth:" + providerName,
-			Summary:    "OAuth callback rejected: invalid state",
 			Details:    model.EncodeAuditDetails(map[string]interface{}{"provider": providerName, "reason": "oauth_state_invalid"}),
 		})
 		c.JSON(http.StatusForbidden, gin.H{
@@ -283,7 +282,6 @@ func HandleOAuth(c *gin.Context) {
 			TargetUsername: user.Username,
 			ResourceType:   "user",
 			ResourceId:     strconv.Itoa(user.Id),
-			Summary:        "OAuth login blocked: account disabled",
 			Details:        model.EncodeAuditDetails(map[string]interface{}{"provider": providerName, "reason": model.LoginAuditReasonAccountDisabled}),
 		})
 		apiDisabledUser(c, user)

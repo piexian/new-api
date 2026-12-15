@@ -38,7 +38,6 @@ func finishCheckinResponse(c *gin.Context, userId int, checkin *model.Checkin, l
 		TargetUserId: userId,
 		ResourceType: "checkin",
 		ResourceId:   checkin.CheckinDate,
-		Summary:      fmt.Sprintf("%s，获得额度 %s", action, logger.LogQuota(checkin.QuotaAwarded)),
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"action":        action,
 			"checkin_date":  checkin.CheckinDate,

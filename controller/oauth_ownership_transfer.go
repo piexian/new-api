@@ -360,7 +360,6 @@ func ConfirmOAuthOwnershipTransfer(c *gin.Context) {
 			TargetUserId: claimed.TargetUserId,
 			ResourceType: "oauth_ownership_transfer",
 			ResourceId:   fmt.Sprintf("%d", claimed.Id),
-			Summary:      "OAuth ownership transfer confirmation failed: invalid code",
 			Details: model.EncodeAuditDetails(map[string]interface{}{
 				"provider":         claimed.ProviderName,
 				"previous_user_id": claimed.PreviousUserId,
@@ -424,7 +423,6 @@ func ConfirmOAuthOwnershipTransfer(c *gin.Context) {
 		TargetUsername: result.PreviousUser.Username,
 		ResourceType:   "oauth_ownership_transfer",
 		ResourceId:     fmt.Sprintf("%d", result.Challenge.Id),
-		Summary:        fmt.Sprintf("OAuth ownership transferred from user #%d to #%d (%s)", result.PreviousUser.Id, result.TargetUser.Id, result.Challenge.ProviderName),
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"provider":         result.Challenge.ProviderName,
 			"mode":             result.Challenge.Mode,

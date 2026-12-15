@@ -36,7 +36,6 @@ func GetAllEmailLogs(c *gin.Context) {
 		Action:       "data_access.email_logs_view",
 		Outcome:      model.AuditOutcomeSuccess,
 		ResourceType: "email_log",
-		Summary:      "Viewed email log list",
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"receiver":       c.Query("receiver"),
 			"status":         c.Query("status"),
@@ -66,7 +65,6 @@ func GetEmailLog(c *gin.Context) {
 		Outcome:      model.AuditOutcomeSuccess,
 		ResourceType: "email_log",
 		ResourceId:   strconv.Itoa(id),
-		Summary:      "Viewed email log detail",
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"receiver": log.Receiver,
 			"subject":  log.Subject,

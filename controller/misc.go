@@ -472,7 +472,6 @@ func ResetPassword(c *gin.Context) {
 			Outcome:      model.AuditOutcomeFailure,
 			AuthMethod:   "public",
 			ResourceType: "user",
-			Summary:      "Password reset failed: invalid or expired reset token",
 			Details: model.EncodeAuditDetails(map[string]interface{}{
 				"email":  req.Email,
 				"reason": "invalid_token",
@@ -514,7 +513,6 @@ func ResetPassword(c *gin.Context) {
 		TargetUsername: user.Username,
 		ResourceType:   "user",
 		ResourceId:     strconv.Itoa(user.Id),
-		Summary:        "User reset password via email",
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"email":                req.Email,
 			"revoked_sessions":     revokedSessions,

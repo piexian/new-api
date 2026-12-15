@@ -67,7 +67,6 @@ func UpdateSelfPassword(c *gin.Context) {
 		TargetUserId: userID,
 		ResourceType: "user",
 		ResourceId:   strconv.Itoa(userID),
-		Summary:      content,
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"has_before":       hasBefore,
 			"revoked_sessions": revokedSessions,

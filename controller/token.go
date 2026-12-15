@@ -158,7 +158,6 @@ func GetTokenKey(c *gin.Context) {
 		TargetUserId: userId,
 		ResourceType: "token",
 		ResourceId:   strconv.Itoa(token.Id),
-		Summary:      fmt.Sprintf("Viewed plaintext API key for token #%d (%s)", token.Id, token.Name),
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"token_id":   token.Id,
 			"token_name": token.Name,
@@ -399,10 +398,11 @@ func AdminGetUserTokens(c *gin.Context) {
 		TargetUserId:   user.Id,
 		TargetUsername: user.Username,
 		ResourceType:   "token",
-		Summary:        fmt.Sprintf("Viewed token list for user %s (#%d)", user.Username, user.Id),
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"returned_count": len(tokens),
 			"total":          total,
+			"username":       user.Username,
+			"user_id":        user.Id,
 		}),
 	})
 	pageInfo.SetTotal(int(total))
@@ -432,7 +432,12 @@ func AdminGetUserToken(c *gin.Context) {
 		TargetUsername: user.Username,
 		ResourceType:   "token",
 		ResourceId:     strconv.Itoa(token.Id),
-		Summary:        fmt.Sprintf("Viewed token #%d (%s) for user %s (#%d)", token.Id, token.Name, user.Username, user.Id),
+		Details: model.EncodeAuditDetails(map[string]interface{}{
+			"token_id":   token.Id,
+			"token_name": token.Name,
+			"username":   user.Username,
+			"user_id":    user.Id,
+		}),
 	})
 	common.ApiSuccess(c, buildMaskedTokenResponse(token))
 }
@@ -647,7 +652,6 @@ func GetTokenKeysBatch(c *gin.Context) {
 		Outcome:      model.AuditOutcomeSuccess,
 		TargetUserId: userId,
 		ResourceType: "token",
-		Summary:      fmt.Sprintf("Batch viewed %d plaintext API key(s)", len(returnedIds)),
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"requested_ids":  tokenBatch.Ids,
 			"returned_ids":   returnedIds,

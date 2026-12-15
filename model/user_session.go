@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -181,7 +180,7 @@ func ValidateAndTouchUserSession(sessionId string, userId int, currentIP, curren
 			cacheUserSession(session)
 		}
 		if ipChanged || uaChanged {
-			RecordAuditEvent(AuditEvent{
+			event := AuditEvent{
 				CreatedAt:     now,
 				Category:      AuditCategorySession,
 				Action:        "session.context_changed",
@@ -196,7 +195,6 @@ func ValidateAndTouchUserSession(sessionId string, userId int, currentIP, curren
 				CloudflareRay: cfRay,
 				UserAgent:     cleanUA,
 				RequestId:     requestId,
-				Summary:       fmt.Sprintf("Active session context changed (ip_changed=%t, ua_changed=%t)", ipChanged, uaChanged),
 				Details: EncodeAuditDetails(map[string]interface{}{
 					"session_id":      session.SessionId,
 					"ip_changed":      ipChanged,
@@ -208,7 +206,9 @@ func ValidateAndTouchUserSession(sessionId string, userId int, currentIP, curren
 					"ip_change_count": session.IPChangeCount,
 					"ua_change_count": session.UAChangeCount,
 				}),
-			})
+			}
+			event.Summary = RenderAuditSummaryFromDetails(event.Action, event.Details, LogLanguageEN)
+			RecordAuditEvent(event)
 		}
 	}
 	return session, true, nil

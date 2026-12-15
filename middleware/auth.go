@@ -162,7 +162,7 @@ func authHelper(c *gin.Context, minRole int) {
 			disabledUntil = user.DisabledUntil
 			useAccessToken = true
 		} else {
-			recordAuthFailureAudit(c, "auth.access_token_invalid", model.AuditOutcomeFailure, 0, "", "Invalid access token")
+			recordAuthFailureAudit(c, "auth.access_token_invalid", model.AuditOutcomeFailure, 0, "", nil)
 			c.JSON(http.StatusOK, gin.H{
 				"success": false,
 				"message": common.TranslateMessage(c, i18n.MsgAuthAccessTokenInvalid),
@@ -229,7 +229,7 @@ func authHelper(c *gin.Context, minRole int) {
 		return
 	}
 	if id != apiUserId {
-		recordAuthFailureAudit(c, "auth.user_id_mismatch", model.AuditOutcomeBlocked, id, username, fmt.Sprintf("New-Api-User mismatch: header=%d, auth=%d", apiUserId, id))
+		recordAuthFailureAudit(c, "auth.user_id_mismatch", model.AuditOutcomeBlocked, id, username, map[string]interface{}{"header_user_id": apiUserId, "auth_user_id": id})
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"success": false,
 			"message": common.TranslateMessage(c, i18n.MsgAuthUserIdMismatch),
@@ -294,7 +294,7 @@ func authHelper(c *gin.Context, minRole int) {
 		return
 	}
 	if role < minRole {
-		recordAuthFailureAudit(c, "auth.insufficient_privilege", model.AuditOutcomeBlocked, id, username, fmt.Sprintf("Insufficient privilege: role=%d, required=%d", role, minRole))
+		recordAuthFailureAudit(c, "auth.insufficient_privilege", model.AuditOutcomeBlocked, id, username, map[string]interface{}{"role": role, "required_role": minRole})
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": common.TranslateMessage(c, i18n.MsgAuthInsufficientPrivilege),
@@ -378,7 +378,7 @@ func TryUserAuth() func(c *gin.Context) {
 	}
 }
 
-func recordAuthFailureAudit(c *gin.Context, action, outcome string, actorId int, actorUsername string, summary string) {
+func recordAuthFailureAudit(c *gin.Context, action, outcome string, actorId int, actorUsername string, params map[string]interface{}) {
 	if c == nil {
 		return
 	}
@@ -406,7 +406,8 @@ func recordAuthFailureAudit(c *gin.Context, action, outcome string, actorId int,
 		Method:        method,
 		Route:         c.FullPath(),
 		Path:          path,
-		Summary:       summary,
+		Details:       model.EncodeAuditDetails(params),
+		Summary:       model.RenderAuditSummary(action, params, model.LogLanguageEN),
 	})
 }
 

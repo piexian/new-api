@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -104,7 +103,6 @@ func RevokeSelfSession(c *gin.Context) {
 		TargetUserId: userId,
 		ResourceType: "session",
 		ResourceId:   sessionId,
-		Summary:      fmt.Sprintf("User revoked session %s", sessionId),
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"session_id": sessionId,
 			"revoked":    revoked,
@@ -135,7 +133,6 @@ func RevokeOtherSelfSessions(c *gin.Context) {
 		TargetUserId: userId,
 		ResourceType: "user",
 		ResourceId:   strconv.Itoa(userId),
-		Summary:      fmt.Sprintf("User revoked %d other active session(s)", count),
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"revoked_count":      count,
 			"current_session_id": currentSessionId,
@@ -173,10 +170,11 @@ func AdminGetUserSessions(c *gin.Context) {
 		TargetUsername: targetUser.Username,
 		ResourceType:   "user",
 		ResourceId:     strconv.Itoa(targetUser.Id),
-		Summary:        fmt.Sprintf("Viewed sessions for user %s (#%d)", targetUser.Username, targetUser.Id),
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"session_count":   len(items),
 			"include_revoked": includeRevoked,
+			"username":        targetUser.Username,
+			"user_id":         targetUser.Id,
 		}),
 	})
 	common.ApiSuccess(c, buildUserSessionViews(items, ""))
