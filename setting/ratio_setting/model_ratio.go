@@ -443,6 +443,12 @@ var defaultModelRatio = map[string]float64{
 	"kimi-k3":                 1.5,    // $3/M in,$15/M out
 	"kimi-k2.6":               0.475,  // $0.95/M in,$4/M out
 	"kimi-k2.7-code":          0.4452, // ¥6.50/M input(~$0.89/M)
+	"k3.2-flash":              0.137,  // ¥2/M in, ¥8/M out
+	"kimi-k3.2-flash":         0.137,  // ¥2/M in, ¥8/M out
+	"k3.1-pro":                1.0,    // 与 kimi-k3.1-pro 对齐
+	"k3.1-pro-highspeed":      2.0,    // 与 kimi-k3.1-pro-highspeed 对齐
+	"k3":                      1.5,    // 与 kimi-k3 对齐
+	"k3-256k":                 1.5,    // 与 kimi-k3 对齐
 	// GLM (June 2026)
 	"glm-5":         0.411, // ¥6.00/M input
 	"glm-5-turbo":   0.411, // ¥6.00/M input
@@ -974,6 +980,13 @@ func getHardcodedCompletionModelRatio(name string) (float64, bool) {
 	}
 	if strings.HasPrefix(name, "mistral-") {
 		return 3, true
+	}
+	lowerModelName := strings.ToLower(name)
+	if strings.HasPrefix(lowerModelName, "k3.2-flash") || strings.HasPrefix(lowerModelName, "kimi-k3.2-flash") {
+		return 4, true // ¥8/M out / ¥2/M in = 4 倍
+	}
+	if strings.HasPrefix(lowerModelName, "k3.1-pro") || lowerModelName == "k3" || lowerModelName == "k3-256k" {
+		return 5, false // 不带 kimi- 前缀的 k3.1-pro / k3.1-pro-highspeed
 	}
 	if strings.HasPrefix(name, "kimi-k3.1") {
 		return 5, false // k3.1-pro $2/$10、k3.1-pro-highspeed $4/$20,输出均为输入 5 倍

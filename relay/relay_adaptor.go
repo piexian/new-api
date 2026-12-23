@@ -27,6 +27,7 @@ import (
 	"github.com/QuantumNous/new-api/relay/channel/groq"
 	"github.com/QuantumNous/new-api/relay/channel/jimeng"
 	"github.com/QuantumNous/new-api/relay/channel/jina"
+	"github.com/QuantumNous/new-api/relay/channel/kimicode"
 	"github.com/QuantumNous/new-api/relay/channel/minimax"
 	"github.com/QuantumNous/new-api/relay/channel/minimaxcode"
 	"github.com/QuantumNous/new-api/relay/channel/mistral"
@@ -143,6 +144,8 @@ func GetAdaptor(apiType int) channel.Adaptor {
 		return &minimax.Adaptor{}
 	case constant.APITypeMiniMaxCode:
 		return &minimaxcode.Adaptor{}
+	case constant.APITypeKimiCode:
+		return &kimicode.Adaptor{}
 	case constant.APITypeReplicate:
 		return &replicate.Adaptor{}
 	case constant.APITypeCodex:

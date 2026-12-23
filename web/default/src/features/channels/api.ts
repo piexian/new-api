@@ -21,6 +21,7 @@ import { api, type ApiRequestConfig } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import type { InferenceStatus } from './lib/inference-status'
+import type { KimiCodeRegion } from './lib/kimicode'
 import type { ChannelProtocolSupportInfo } from './lib/protocol-support'
 import type {
   AddChannelRequest,
@@ -74,7 +75,21 @@ export type CodexResetCreditsResponse = CodexUsageResponse
 
 export type CodexUsageResetResponse = CodexUsageResponse
 
+export type KimiQuotaUsageEntry = {
+  used_ratio: number
+  reset_time?: string
+  kimi_ratio?: number
+  code_ratio?: number
+}
+
+export type KimiQuotaUsages = {
+  limit_5h?: KimiQuotaUsageEntry
+  limit_7d?: KimiQuotaUsageEntry
+  limit_month_total?: KimiQuotaUsageEntry
+}
+
 export type KimiExtraUsage = {
+  enabled?: boolean
   balance_cents: number
   total_cents: number
   monthly_charge_limit_enabled: boolean
@@ -95,7 +110,9 @@ export type ChannelPlanUsageResponse = {
   disabled_time?: number
   upstream_status?: number
   request_url?: string
+  usages?: KimiQuotaUsages
   extra_usage?: KimiExtraUsage
+  auth_required?: boolean
   jwt_expires_at?: number
   jwt_expired?: boolean
   data?: unknown
@@ -705,6 +722,95 @@ export async function claimMiniMaxCodeSignin(
 ): Promise<{ success: boolean; message?: string; data?: unknown }> {
   const res = await api.post(
     `/api/channel/${channelId}/minimaxcode/signin/claim`,
+    {},
+    { skipBusinessError: true, disableDuplicate: true }
+  )
+  return res.data
+}
+
+// ============================================================================
+// Kimi Code（OAuth 设备码登录渠道）
+// ============================================================================
+
+export type { KimiCodeRegion } from './lib/kimicode'
+
+export type KimiCodeAuthStartResponse = {
+  success: boolean
+  message?: string
+  data?: {
+    region?: KimiCodeRegion
+    user_code?: string
+    verification_url?: string
+    verification_url_complete?: string
+    interval_ms?: number
+    expires_in?: number
+  }
+}
+
+export type KimiCodeAuthPollResponse = {
+  success: boolean
+  message?: string
+  data?: {
+    status?: 'pending' | 'ready' | 'denied' | 'expired'
+    interval_ms?: number
+    region?: KimiCodeRegion
+    user_code?: string
+    expires_at?: number
+    base_url?: string
+    channel_id?: number
+    key?: string
+  }
+}
+
+export type KimiCodeCredentialRefreshResponse = {
+  success: boolean
+  message?: string
+  data?: {
+    channel_id?: number
+    expires_at?: number
+    last_refresh?: string
+    auth_required?: boolean
+  }
+}
+
+export async function startKimiCodeAuth(
+  region: KimiCodeRegion = 'cn',
+  channelId?: number
+): Promise<KimiCodeAuthStartResponse> {
+  const hasChannelId =
+    typeof channelId === 'number' && Number.isFinite(channelId) && channelId > 0
+  const path = hasChannelId
+    ? `/api/channel/${channelId}/kimicode/oauth/start`
+    : '/api/channel/kimicode/oauth/start'
+  const res = await api.post(
+    path,
+    { region },
+    { skipBusinessError: true, disableDuplicate: true }
+  )
+  return res.data
+}
+
+export async function pollKimiCodeAuth(
+  channelId?: number
+): Promise<KimiCodeAuthPollResponse> {
+  const hasChannelId =
+    typeof channelId === 'number' && Number.isFinite(channelId) && channelId > 0
+  const path = hasChannelId
+    ? `/api/channel/${channelId}/kimicode/oauth/poll`
+    : '/api/channel/kimicode/oauth/poll'
+  const res = await api.post(
+    path,
+    {},
+    { skipBusinessError: true, disableDuplicate: true }
+  )
+  return res.data
+}
+
+export async function refreshKimiCodeCredential(
+  channelId: number
+): Promise<KimiCodeCredentialRefreshResponse> {
+  const res = await api.post(
+    `/api/channel/${channelId}/kimicode/refresh`,
     {},
     { skipBusinessError: true, disableDuplicate: true }
   )

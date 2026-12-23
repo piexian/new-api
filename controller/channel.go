@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -578,6 +579,24 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 		}
 	}
 
+	// Kimi Code 仅支持 OAuth JSON 凭证（单 key）。
+	if channel.Type == constant.ChannelTypeKimiCode {
+		if channel.ChannelInfo.IsMultiKey {
+			return fmt.Errorf("Kimi Code channel does not support multi-key: type=%d", channel.Type)
+		}
+		trimmedKey := strings.TrimSpace(channel.Key)
+		if isAdd || trimmedKey != "" {
+			if _, err := service.ParseKimiCodeOAuthKey(trimmedKey); err != nil {
+				return fmt.Errorf("Kimi Code 凭证必须是包含 access_token 的 OAuth JSON（可直接粘贴官方 kimi-code.json）: %v", err)
+			}
+		}
+		if channel.BaseURL != nil && strings.TrimSpace(*channel.BaseURL) != "" {
+			if _, ok := service.KimiCodeAPIBase(*channel.BaseURL); !ok {
+				return fmt.Errorf("Kimi Code base_url 必须是合法的 HTTP(S) 地址: %v", *channel.BaseURL)
+			}
+		}
+	}
+
 	if channel.Type == constant.ChannelTypeQwenTokenPlan {
 		if channel.ChannelInfo.IsMultiKey {
 			for _, key := range channel.GetKeys() {
@@ -686,6 +705,16 @@ func AddChannel(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": i18n.T(c, i18n.MsgChannelQwenSingleKeyOnly),
+		})
+		return
+	}
+
+	if addChannelRequest.Channel != nil &&
+		addChannelRequest.Channel.Type == constant.ChannelTypeKimiCode &&
+		addChannelRequest.Mode != "single" {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": i18n.T(c, i18n.MsgChannelMultiKeyUnsupported),
 		})
 		return
 	}
@@ -1535,6 +1564,44 @@ func FetchModels(c *gin.Context) {
 		models, err := service.FetchMiniMaxCodeModels(c.Request.Context(), "", oauthKey)
 		if err != nil {
 			c.JSON(http.StatusOK, gin.H{"success": false, "message": fmt.Sprintf("获取模型列表失败: %s", err.Error())})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"success": true, "data": models})
+		return
+	}
+	if req.Type == constant.ChannelTypeKimiCode {
+		// OAuth JSON 是多行 JSON 文本，必须使用未按换行截断的 req.Key。
+		rawKey := strings.TrimSpace(req.Key)
+		oauthKey, err := service.ParseKimiCodeOAuthKey(rawKey)
+		if err != nil {
+			c.JSON(http.StatusOK, gin.H{"success": false, "message": i18n.T(c, i18n.MsgKimiCodeKeyInvalid)})
+			return
+		}
+		accessToken := oauthKey.AccessToken
+		if service.ShouldRefreshKimiCodeToken(oauthKey, time.Now()) {
+			freshKey, _, refreshErr := service.EnsureFreshKimiCodeChannelCredential(c.Request.Context(), 0, rawKey)
+			if refreshErr != nil {
+				common.SysError("failed to refresh kimi code credential for models fetch: " + refreshErr.Error())
+				if errors.Is(refreshErr, service.ErrKimiCodeAuthRequired) {
+					c.JSON(http.StatusOK, gin.H{"success": false, "message": i18n.T(c, i18n.MsgKimiCodeReauthRequired)})
+				} else {
+					c.JSON(http.StatusOK, gin.H{"success": false, "message": i18n.T(c, i18n.MsgKimiCodeRefreshFailed)})
+				}
+				return
+			}
+			accessToken = freshKey.AccessToken
+		}
+		modelBaseURL := strings.TrimSpace(req.BaseURL)
+		if modelBaseURL == "" {
+			region := service.RegionFromKimiCodeBaseURL("", oauthKey.Region)
+			modelBaseURL = service.DefaultKimiCodeBaseURL(region)
+		}
+		models, err := service.FetchKimiCodeModels(c.Request.Context(), "", modelBaseURL, accessToken)
+		if err != nil {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": i18n.T(c, i18n.MsgKimiCodeModelsFetchFailed) + ": " + err.Error(),
+			})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"success": true, "data": models})

@@ -134,6 +134,9 @@ func main() {
 	// MiniMax Code credential auto-refresh check every 10 minutes
 	service.StartMiniMaxCodeCredentialAutoRefreshTask()
 
+	// Kimi Code credential auto-refresh check every minute
+	service.StartKimiCodeCredentialAutoRefreshTask()
+
 	// MiniMax Code auto sign-in (channel-level opt-in, daily)
 	service.StartMiniMaxCodeAutoSigninTask()
 

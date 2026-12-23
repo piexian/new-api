@@ -17,12 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import {
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  RefreshCw,
-} from 'lucide-react'
+import { ChevronLeft, ChevronRight, Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -50,6 +45,7 @@ import {
   consumeMiniMaxCodeResetCard,
   type ChannelPlanUsageResponse,
   type KimiExtraUsage,
+  type KimiQuotaUsageEntry,
 } from '../../api'
 import { channelsQueryKeys } from '../../lib'
 import type { Channel } from '../../types'
@@ -104,11 +100,9 @@ type ZhipuLimitCard = {
 type KimiUsageRow = {
   key: string
   label: string
-  used: number
-  limit: number
-  remaining: number
   percent: number
   resetHint: string | null
+  breakdown?: { kimiPercent: number; codePercent: number }
 }
 
 const TOOL_NAME_MAP: Record<string, string> = {
@@ -1314,161 +1308,99 @@ function ZhipuUsageView({
   )
 }
 
-function getKimiCodingPlanSource(
-  response: ChannelPlanUsageResponse | null
-): Record<string, unknown> | null {
-  return toRecord(response?.data)
+function clampKimiRatio(value: unknown): number {
+  const numericValue = toNumber(value)
+  if (numericValue == null) return 0
+  return Math.max(0, Math.min(1, numericValue))
 }
 
-function formatKimiResetHint(
-  detail: Record<string, unknown>,
-  t: (key: string) => string
-): string | null {
-  const resetCandidate =
-    detail.resetAt ?? detail.reset_at ?? detail.resetTime ?? detail.reset_time
-  if (resetCandidate != null && resetCandidate !== '') {
-    const epochMs = parseResetTime(resetCandidate)
-    if (epochMs != null) {
-      const deltaMs = epochMs - Date.now()
-      if (deltaMs > 0) {
-        return `${t('Resets in')} ${formatDurationMs(deltaMs, t)}`
-      }
-      return t('Reset')
-    }
-    return `${t('Reset Time')}: ${String(resetCandidate)}`
-  }
-
-  for (const key of ['reset_in', 'resetIn', 'ttl']) {
-    const seconds = toNumber(detail[key])
-    if (seconds != null && seconds > 0) {
-      return `${t('Resets in')} ${formatDurationMs(seconds * 1000, t)}`
-    }
-  }
-  return null
-}
-
-function formatKimiLimitLabel(
-  item: Record<string, unknown>,
-  detail: Record<string, unknown>,
-  windowInfo: Record<string, unknown>,
-  index: number,
+function formatKimiResetDuration(
+  deltaMs: number,
   t: (key: string) => string
 ): string {
-  for (const key of ['name', 'title', 'scope']) {
-    const value = item[key] ?? detail[key]
-    if (value != null && String(value).trim() !== '') {
-      return String(value)
-    }
+  const totalSeconds = Math.max(Math.floor(deltaMs / 1000), 0)
+  const days = Math.floor(totalSeconds / 86400)
+  const hours = Math.floor((totalSeconds % 86400) / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  if (days > 0) return `${days}${t('days')} ${hours}${t('h')}`
+  if (hours > 0) return `${hours}${t('h')} ${minutes}${t('m')}`
+  if (minutes > 0) return `${minutes}${t('m')} ${seconds}${t('s')}`
+  return `${seconds}${t('s')}`
+}
+
+function formatKimiResetHintFromTime(
+  resetTime: string | undefined,
+  t: (key: string) => string
+): string | null {
+  if (!resetTime) return null
+  const epochMs = parseResetTime(resetTime)
+  if (epochMs == null) return null
+  const deltaMs = epochMs - Date.now()
+  if (deltaMs > 0) {
+    return `${t('Resets in')} ${formatKimiResetDuration(deltaMs, t)}`
   }
-
-  const duration = toNumber(
-    windowInfo.duration ?? item.duration ?? detail.duration
-  )
-  const timeUnit = String(
-    windowInfo.timeUnit ?? item.timeUnit ?? detail.timeUnit ?? ''
-  ).toUpperCase()
-
-  if (duration && duration > 0) {
-    if (timeUnit.includes('MINUTE')) {
-      if (duration >= 60 && duration % 60 === 0) {
-        return `${duration / 60}h ${t('Limit')}`
-      }
-      return `${duration}m ${t('Limit')}`
-    }
-    if (timeUnit.includes('HOUR')) return `${duration}h ${t('Limit')}`
-    if (timeUnit.includes('DAY')) return `${duration}d ${t('Limit')}`
-    return `${duration}s ${t('Limit')}`
-  }
-
-  return `${t('Limit')} #${index + 1}`
+  return t('Reset')
 }
 
 function buildKimiUsageRow(
-  data: Record<string, unknown>,
-  defaultLabel: string,
-  rowKey: string,
-  resetHint: string | null
+  key: string,
+  label: string,
+  entry: KimiQuotaUsageEntry | undefined,
+  t: (key: string) => string,
+  withBreakdown = false
 ): KimiUsageRow | null {
-  const limit = toNumber(data.limit) ?? 0
-  let used = toNumber(data.used)
-  if (used == null) {
-    const remaining = toNumber(data.remaining)
-    if (remaining != null && limit > 0) {
-      used = Math.max(limit - remaining, 0)
+  if (!entry) return null
+  const usedRatio = toNumber(entry.used_ratio)
+  if (usedRatio == null) return null
+  const row: KimiUsageRow = {
+    key,
+    label,
+    percent: Math.round(clampKimiRatio(usedRatio) * 100),
+    resetHint: formatKimiResetHintFromTime(entry.reset_time, t),
+  }
+  if (withBreakdown && (entry.kimi_ratio != null || entry.code_ratio != null)) {
+    row.breakdown = {
+      kimiPercent: Math.round(clampKimiRatio(entry.kimi_ratio ?? 0) * 100),
+      codePercent: Math.round(clampKimiRatio(entry.code_ratio ?? 0) * 100),
     }
   }
-  if (used == null && limit <= 0) return null
-
-  const usedSafe = used ?? 0
-  const remaining = limit > 0 ? Math.max(limit - usedSafe, 0) : 0
-  const percent =
-    limit > 0 ? Math.floor(clampPercent((usedSafe / limit) * 100)) : 0
-  const labelRaw = data.name ?? data.title
-  const label =
-    labelRaw != null && String(labelRaw).trim() !== ''
-      ? String(labelRaw)
-      : defaultLabel
-
-  return {
-    key: rowKey,
-    label,
-    used: usedSafe,
-    limit,
-    remaining,
-    percent,
-    resetHint,
-  }
+  return row
 }
 
 function normalizeKimiUsageRows(
   response: ChannelPlanUsageResponse | null,
   t: (key: string) => string
-): { summary: KimiUsageRow | null; limits: KimiUsageRow[] } {
-  const source = getKimiCodingPlanSource(response)
-  if (!source) return { summary: null, limits: [] }
-
-  const summarySource = toRecord(source.usage)
-  const summary = summarySource
-    ? buildKimiUsageRow(
-        summarySource,
-        t('Weekly Quota'),
-        'usage-summary',
-        formatKimiResetHint(summarySource, t)
-      )
-    : null
-
-  const rawLimits = Array.isArray(source.limits) ? source.limits : []
-  const limits: KimiUsageRow[] = []
-  rawLimits.forEach((item, index) => {
-    const itemRecord = toRecord(item)
-    if (!itemRecord) return
-    const detailRecord = toRecord(itemRecord.detail) ?? itemRecord
-    const windowRecord = toRecord(itemRecord.window) ?? {}
-    const label = formatKimiLimitLabel(
-      itemRecord,
-      detailRecord,
-      windowRecord,
-      index,
-      t
-    )
-    const resetHint = formatKimiResetHint(detailRecord, t)
+): { rows: KimiUsageRow[] } {
+  const usages = response?.usages
+  if (!usages) return { rows: [] }
+  const specs: Array<{
+    key: string
+    label: string
+    entry: KimiQuotaUsageEntry | undefined
+    withBreakdown?: boolean
+  }> = [
+    { key: 'limit_5h', label: t('5h Limit'), entry: usages.limit_5h },
+    { key: 'limit_7d', label: t('Weekly Limit'), entry: usages.limit_7d },
+    {
+      key: 'limit_month_total',
+      label: t('Monthly Limit'),
+      entry: usages.limit_month_total,
+      withBreakdown: true,
+    },
+  ]
+  const rows: KimiUsageRow[] = []
+  for (const spec of specs) {
     const row = buildKimiUsageRow(
-      detailRecord,
-      label,
-      `limit-${index}`,
-      resetHint
+      spec.key,
+      spec.label,
+      spec.entry,
+      t,
+      spec.withBreakdown
     )
-    if (row) {
-      // Preserve the constructed window-based label even if detail also has a name.
-      row.label =
-        detailRecord.name != null && String(detailRecord.name).trim() !== ''
-          ? String(detailRecord.name)
-          : label
-      limits.push(row)
-    }
-  })
-
-  return { summary, limits }
+    if (row) rows.push(row)
+  }
+  return { rows }
 }
 
 function KimiUsageRowCard({ row }: { row: KimiUsageRow }) {
@@ -1488,16 +1420,15 @@ function KimiUsageRowCard({ row }: { row: KimiUsageRow }) {
       <Progress value={row.percent} className='mt-3' />
       <div className='text-muted-foreground mt-2 grid gap-1 text-xs sm:grid-cols-2'>
         <div>
-          {t('Used')}: {formatCount(row.used)}
-        </div>
-        <div>
-          {t('Remaining')}: {formatCount(row.remaining)}
-        </div>
-        <div>
-          {t('Total')}: {formatCount(row.limit)}
+          {t('Used')}: {row.percent}%
         </div>
         {row.resetHint && <div>{row.resetHint}</div>}
       </div>
+      {row.breakdown && (
+        <div className='text-muted-foreground mt-1.5 text-xs'>
+          Kimi {row.breakdown.kimiPercent}% · Code {row.breakdown.codePercent}%
+        </div>
+      )}
     </div>
   )
 }
@@ -1526,13 +1457,22 @@ function KimiExtraUsageCard({ usage }: { usage: KimiExtraUsage }) {
     <div className='rounded-lg border p-4'>
       <div className='flex items-center justify-between gap-2'>
         <div className='text-sm font-medium'>{t('Extra Usage')}</div>
-        {hasMonthlyLimit && (
-          <StatusBadge
-            label={`${monthlyPercent}%`}
-            variant={getProgressVariant(monthlyPercent)}
-            copyable={false}
-          />
-        )}
+        <div className='flex flex-wrap items-center gap-2'>
+          {typeof usage.enabled === 'boolean' && (
+            <StatusBadge
+              label={usage.enabled ? t('Enabled') : t('Disabled')}
+              variant={usage.enabled ? 'success' : 'neutral'}
+              copyable={false}
+            />
+          )}
+          {hasMonthlyLimit && (
+            <StatusBadge
+              label={`${monthlyPercent}%`}
+              variant={getProgressVariant(monthlyPercent)}
+              copyable={false}
+            />
+          )}
+        </div>
       </div>
       {hasMonthlyLimit && <Progress value={monthlyPercent} className='mt-3' />}
       <div className='mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3'>
@@ -1564,6 +1504,11 @@ function KimiExtraUsageCard({ usage }: { usage: KimiExtraUsage }) {
           </div>
         </div>
       </div>
+      {usage.enabled === false && (
+        <div className='text-muted-foreground mt-3 text-xs'>
+          {t('Extra Usage is off; only subscription quota is deducted.')}
+        </div>
+      )}
     </div>
   )
 }
@@ -1578,7 +1523,7 @@ function KimiUsageView({
   isRefreshing?: boolean
 }) {
   const { t } = useTranslation()
-  const { summary, limits } = useMemo(
+  const { rows } = useMemo(
     () => normalizeKimiUsageRows(response, t),
     [response, t]
   )
@@ -1592,12 +1537,17 @@ function KimiUsageView({
           {response.message || t('Failed to fetch Coding Plan usage')}
         </div>
       )}
+      {response?.success === false && response.auth_required === true && (
+        <div className='text-muted-foreground text-xs'>
+          {t('Please re-authorize Kimi Code from the channel actions menu.')}
+        </div>
+      )}
 
       <div className='rounded-lg border p-4'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
             <StatusBadge
-              label={t('Kimi Coding Plan')}
+              label={t('Kimi Code')}
               variant='cyan'
               copyable={false}
             />
@@ -1625,25 +1575,21 @@ function KimiUsageView({
         </div>
       </div>
 
-      {(summary || limits.length > 0) && (
+      {rows.length > 0 && (
         <div className='grid grid-cols-1 gap-3 lg:grid-cols-3'>
-          {summary && <KimiUsageRowCard key={summary.key} row={summary} />}
-          {limits.map((row) => (
+          {rows.map((row) => (
             <KimiUsageRowCard key={row.key} row={row} />
           ))}
         </div>
       )}
       {extraUsage && <KimiExtraUsageCard usage={extraUsage} />}
-      {!summary &&
-        limits.length === 0 &&
-        !extraUsage &&
-        shouldShowEmptyState && (
-          <div className='text-muted-foreground rounded-lg border border-dashed p-4 text-sm'>
-            {t(
-              'No parsed quota windows were found. The key may not be a plan key, or the upstream response format changed.'
-            )}
-          </div>
-        )}
+      {rows.length === 0 && !extraUsage && shouldShowEmptyState && (
+        <div className='text-muted-foreground rounded-lg border border-dashed p-4 text-sm'>
+          {t(
+            'No parsed quota windows were found. The key may not be a plan key, or the upstream response format changed.'
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -1874,7 +1820,7 @@ export function ChannelPlanUsageDialog({
   } else if (kind === 'minimaxcode') {
     title = t('MiniMax Code Usage')
   } else if (kind === 'kimi') {
-    title = t('Kimi Coding Plan Usage')
+    title = t('Kimi Code Usage')
   } else if (kind === 'qwen') {
     title = t('Qwen Token Plan Usage')
   }
@@ -1950,7 +1896,6 @@ export function ChannelPlanUsageDialog({
               />
 
               {usageView}
-
             </div>
           )}
         </div>

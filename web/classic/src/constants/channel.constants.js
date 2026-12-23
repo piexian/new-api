@@ -40,6 +40,7 @@ export const CHANNEL_TYPE_VLLM = 79;
 export const CHANNEL_TYPE_SGLANG = 80;
 export const CHANNEL_TYPE_MINIMAX_CODE = 81;
 export const CHANNEL_TYPE_FISH_AUDIO = 82;
+export const CHANNEL_TYPE_KIMI_CODE = 83;
 
 export const CHANNEL_OPTIONS = [
   { value: 1, color: 'green', label: 'OpenAI' },
@@ -162,6 +163,7 @@ export const CHANNEL_OPTIONS = [
     label: 'Xinference',
   },
   { value: 25, color: 'green', label: 'Moonshot' },
+  { value: CHANNEL_TYPE_KIMI_CODE, color: 'purple', label: 'Kimi Code' },
   { value: 20, color: 'green', label: 'OpenRouter' },
   { value: 19, color: 'blue', label: '360 智脑' },
   { value: 23, color: 'teal', label: '腾讯混元' },
@@ -360,6 +362,7 @@ export const MODEL_FETCHABLE_CHANNEL_TYPES = new Set([
   CHANNEL_TYPE_SGLANG,
   CHANNEL_TYPE_MINIMAX_CODE,
   CHANNEL_TYPE_FISH_AUDIO,
+  CHANNEL_TYPE_KIMI_CODE,
 ]);
 
 export const MODEL_TABLE_PAGE_SIZE = 10;

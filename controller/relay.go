@@ -273,6 +273,18 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			}
 		}
 
+		// Kimi Code 上游无原生 count_tokens 端点（实测 404），入站直接拒绝，
+		// 避免开启请求体透传绕过 ConvertClaudeRequest 后把请求发往上游。
+		if relayInfo.RelayMode == relayconstant.RelayModeClaudeCountTokens &&
+			common.GetContextKeyInt(c, constant.ContextKeyChannelType) == constant.ChannelTypeKimiCode {
+			newAPIError = types.NewErrorWithStatusCode(
+				errors.New(i18n.T(c, i18n.MsgDistributorProtocolNotSupported)),
+				types.ErrorCodeInvalidRequest,
+				http.StatusBadRequest,
+				types.ErrOptionWithSkipRetry())
+			break
+		}
+
 		// TypeSafe 渠道仅接受官方 /v1/systemone 入站，其余端点本地拦截，不做协议转换也不透传上游
 		// 判定取 gin context（SetupContextForSelectedChannel 写入），避免 getChannel 轻量渠道不含 Type 导致静默放行
 		if relayFormat != types.RelayFormatTypeSafe &&
@@ -485,7 +497,22 @@ func processChannelError(c *gin.Context, channelError types.ChannelError, err *t
 	if err.StatusCode == http.StatusTooManyRequests {
 		channelSetting, ok := common.GetContextKeyType[kitdto.ChannelSettings](c, constant.ContextKeyChannelSetting)
 		if ok && channelSetting.PlanQuotaCooldownEnabled {
-			if isMiniMaxTokenPlanLimitError(channelError, err) {
+			if channelError.ChannelType == constant.ChannelTypeKimiCode {
+				if isKimiCodeQuotaExhaustedError(err) {
+					planQuotaCooldownApplied = true
+					reason := err.ErrorWithStatusCode()
+					modelName := c.GetString("original_model")
+					gopool.Go(func() {
+						resolveAndLimitKimiCodeQuotaCooldown(channelError, reason, modelName)
+					})
+				} else if until, ok := service.ParsePlanQuotaResetUntil(err.Error(), time.Now()); ok {
+					planQuotaCooldownApplied = true
+					reason := err.ErrorWithStatusCode()
+					gopool.Go(func() {
+						service.DisableChannelUntil(channelError, reason, until)
+					})
+				}
+			} else if isMiniMaxTokenPlanLimitError(channelError, err) {
 				planQuotaCooldownApplied = true
 				reason := err.ErrorWithStatusCode()
 				gopool.Go(func() {

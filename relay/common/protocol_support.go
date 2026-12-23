@@ -183,6 +183,7 @@ func DefaultChannelProtocolSupport(channelType int, baseURL string, setting dto.
 		constant.ChannelTypeDeepSeek,
 		constant.ChannelTypeAli,
 		constant.ChannelTypeMoonshot,
+		constant.ChannelTypeKimiCode,
 		constant.ChannelTypeStepFun,
 		constant.ChannelTypePoe,
 		constant.ChannelTypeXiaomiMiMo,

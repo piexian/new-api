@@ -465,6 +465,9 @@ func ConvertChannelToMultiKey(id int) (*Channel, error) {
 		if err := lockForUpdate(tx).First(&channel, id).Error; err != nil {
 			return err
 		}
+		if channel.Type == constant.ChannelTypeKimiCode {
+			return errors.New("Kimi Code channels do not support multi-key mode")
+		}
 		if channel.ChannelInfo.IsMultiKey {
 			return nil
 		}

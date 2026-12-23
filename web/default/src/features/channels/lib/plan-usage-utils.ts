@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { CHANNEL_TYPE_KIMI_CODE } from '../constants'
 import type { Channel } from '../types'
 
 const CHANNEL_TYPE_MINIMAX = 35
@@ -40,7 +41,14 @@ const ZHIPU_CODING_PLAN_DOMAINS = [
 
 const KIMI_CODING_PLAN_BASE_URL = 'kimi-coding-plan'
 
+export function isKimiCodeChannel(channel: Channel): boolean {
+  return channel.type === CHANNEL_TYPE_KIMI_CODE
+}
+
 export function isKimiCodingPlanChannel(channel: Channel): boolean {
+  if (isKimiCodeChannel(channel)) {
+    return true
+  }
   if (channel.type !== CHANNEL_TYPE_MOONSHOT) {
     return false
   }

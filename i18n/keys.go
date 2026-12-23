@@ -449,6 +449,15 @@ const (
 	MsgChannelQwenConsoleCredMissing  = "channel.qwen_console_cred_missing"
 	MsgChannelQwenConsoleTokenFailed  = "channel.qwen_console_token_failed"
 	MsgChannelQwenConsoleTokenExpired = "channel.qwen_console_token_expired"
+	MsgKimiCodeAuthStartFailed        = "oauth.kimicode_start_failed"
+	MsgKimiCodeAuthPollRetry          = "oauth.kimicode_poll_retry"
+	MsgKimiCodeAuthSaveFailed         = "oauth.kimicode_save_failed"
+	MsgKimiCodeReauthRequired         = "channel.kimicode_reauth_required"
+	MsgKimiCodeRefreshFailed          = "channel.kimicode_refresh_failed"
+	MsgKimiCodeKeyInvalid             = "channel.kimicode_key_invalid"
+	MsgKimiCodeUsageFetchFailed       = "channel.kimicode_usage_fetch_failed"
+	MsgKimiCodeUsageAuthFailed        = "channel.kimicode_usage_auth_failed"
+	MsgKimiCodeModelsFetchFailed      = "channel.kimicode_models_fetch_failed"
 )
 
 // System task related messages

@@ -88,10 +88,15 @@ func initDefaultVendorMapping(metaMap map[string]*Model, vendorMap map[int]*Vend
 		// 匹配供应商
 		vendorID := 0
 		modelLower := strings.ToLower(modelName)
-		for pattern, vendorName := range defaultVendorRules {
-			if strings.Contains(modelLower, pattern) {
-				vendorID = getOrCreateVendor(vendorName, vendorMap)
-				break
+		// 裸 K3 系列（k3、k3.2-flash、k3.1-pro 等）先精确判给 Moonshot，避免 map 随机顺序误匹配
+		if modelLower == "k3" || strings.HasPrefix(modelLower, "k3.") || strings.HasPrefix(modelLower, "k3-") {
+			vendorID = getOrCreateVendor("Moonshot", vendorMap)
+		} else {
+			for pattern, vendorName := range defaultVendorRules {
+				if strings.Contains(modelLower, pattern) {
+					vendorID = getOrCreateVendor(vendorName, vendorMap)
+					break
+				}
 			}
 		}
 

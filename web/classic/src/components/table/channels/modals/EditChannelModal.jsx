@@ -98,7 +98,13 @@ import SingleModelSelectModal from './SingleModelSelectModal';
 import OllamaModelModal from './OllamaModelModal';
 import CodexOAuthModal from './CodexOAuthModal';
 import MiniMaxCodeOAuthModal from './MiniMaxCodeOAuthModal';
-import { CHANNEL_TYPE_MINIMAX_CODE } from '../../../../constants/channel.constants';
+import KimiCodeOAuthModal, {
+  kimiCodeRegionFromBaseUrl,
+} from './KimiCodeOAuthModal';
+import {
+  CHANNEL_TYPE_KIMI_CODE,
+  CHANNEL_TYPE_MINIMAX_CODE,
+} from '../../../../constants/channel.constants';
 import ParamOverrideEditorModal from './ParamOverrideEditorModal';
 import JSONEditor from '../../../common/ui/JSONEditor';
 import SecureVerificationModal from '../../../common/modals/SecureVerificationModal';
@@ -176,6 +182,17 @@ const ZCODE_START_PLAN_BASE_URL = 'zcode-start-plan';
 const KIMI_CODING_PLAN_BASE_URL = 'kimi-coding-plan';
 const MOONSHOT_DEFAULT_BASE_URL = 'https://api.moonshot.cn';
 const MOONSHOT_INTL_BASE_URL = 'https://api.moonshot.ai';
+const KIMI_CODE_DEFAULT_BASE_URL = 'https://api.kimi.com/coding';
+const KIMI_CODE_GLOBAL_BASE_URL = 'https://api.kimi.ai/coding';
+const KIMI_CODE_DEFAULT_MODELS = [
+  'k3.2-flash',
+  'k3.1-pro',
+  'k3.1-pro-highspeed',
+  'k3',
+  'k3-256k',
+  'kimi-for-coding',
+  'kimi-for-coding-highspeed',
+];
 const AGNES_AI_BASE_URL = 'https://apihub.agnes-ai.com';
 const AGNES_AI_CN_BASE_URL = 'https://api.agnes-ai.cn';
 const QWEN_TOKEN_PLAN_BASE_URL =
@@ -477,6 +494,8 @@ const EditChannelModal = (props) => {
   const [minimaxCodeDisclaimerVisible, setMinimaxCodeDisclaimerVisible] =
     useState(false);
   const [minimaxCodeRefreshing, setMinimaxCodeRefreshing] = useState(false);
+  const [kimiCodeAuthVisible, setKimiCodeAuthVisible] = useState(false);
+  const [kimiCodeRefreshing, setKimiCodeRefreshing] = useState(false);
   const [qwenApiKeyInput, setQwenApiKeyInput] = useState('');
   const [qwenCredentialBound, setQwenCredentialBound] = useState(false);
   const [qwenConsoleToken, setQwenConsoleToken] = useState('');
@@ -806,7 +825,8 @@ const EditChannelModal = (props) => {
       name === 'base_url' &&
       typeof value === 'string' &&
       value.endsWith('/v1') &&
-      !(inputs.type === 25 && isKimiCodingPlanBaseUrl(value))
+      !(inputs.type === 25 && isKimiCodingPlanBaseUrl(value)) &&
+      inputs.type !== CHANNEL_TYPE_KIMI_CODE
     ) {
       Modal.confirm({
         title: '警告',
@@ -960,6 +980,19 @@ const EditChannelModal = (props) => {
             base_url: 'https://api.fish.audio',
           }));
           break;
+        case CHANNEL_TYPE_KIMI_CODE:
+          localModels = [...KIMI_CODE_DEFAULT_MODELS];
+          setInputs((prevInputs) => ({
+            ...prevInputs,
+            base_url: prevInputs.base_url?.trim()
+              ? prevInputs.base_url
+              : KIMI_CODE_DEFAULT_BASE_URL,
+            models:
+              Array.isArray(prevInputs.models) && prevInputs.models.length > 0
+                ? prevInputs.models
+                : localModels,
+          }));
+          break;
         default:
           localModels = getChannelModels(value);
           break;
@@ -972,7 +1005,11 @@ const EditChannelModal = (props) => {
       // 重置手动输入模式状态
       setUseManualInput(false);
 
-      if ([57, CHANNEL_TYPE_QWEN_TOKEN_PLAN].includes(value)) {
+      if (
+        [57, CHANNEL_TYPE_QWEN_TOKEN_PLAN, CHANNEL_TYPE_KIMI_CODE].includes(
+          value,
+        )
+      ) {
         setBatch(false);
         setMultiToSingle(false);
         setMultiKeyMode('random');
@@ -1139,8 +1176,10 @@ const EditChannelModal = (props) => {
       }
       const chInfo = data.channel_info || {};
       const isMulti = chInfo.is_multi_key === true;
-      setIsMultiKeyChannel(isMulti);
-      if (isMulti) {
+      setIsMultiKeyChannel(
+        data.type === CHANNEL_TYPE_KIMI_CODE ? false : isMulti,
+      );
+      if (isMulti && data.type !== CHANNEL_TYPE_KIMI_CODE) {
         setBatch(true);
         setMultiToSingle(true);
         const modeVal = chInfo.multi_key_mode || 'random';
@@ -1369,6 +1408,14 @@ const EditChannelModal = (props) => {
         data.base_url = OPENCODE_ZEN_BASE_URL;
       }
 
+      if (data.type === CHANNEL_TYPE_KIMI_CODE) {
+        if (!data.base_url || String(data.base_url).trim() === '') {
+          data.base_url = KIMI_CODE_DEFAULT_BASE_URL;
+        }
+        if (!Array.isArray(data.models) || data.models.length === 0) {
+          data.models = [...KIMI_CODE_DEFAULT_MODELS];
+        }
+      }
       initialBaseUrlRef.current = data.base_url || '';
       setInputs(data);
       if (formApiRef.current) {
@@ -1710,6 +1757,63 @@ const EditChannelModal = (props) => {
     }
   };
 
+  const handleKimiCodeGenerated = (key, info) => {
+    if (!key) return;
+    let formattedKey = key;
+    try {
+      formattedKey = JSON.stringify(JSON.parse(key), null, 2);
+    } catch {
+      formattedKey = key;
+    }
+    setInputs((prev) => {
+      const currentBase = String(prev.base_url || '')
+        .trim()
+        .replace(/\/+$/, '')
+        .toLowerCase();
+      const canUpdateBase =
+        !currentBase ||
+        currentBase === KIMI_CODE_DEFAULT_BASE_URL ||
+        currentBase === KIMI_CODE_GLOBAL_BASE_URL;
+      const nextBaseUrl =
+        info?.base_url && canUpdateBase
+          ? info.base_url
+          : prev.base_url?.trim() ||
+            info?.base_url ||
+            KIMI_CODE_DEFAULT_BASE_URL;
+      const nextModels =
+        Array.isArray(prev.models) && prev.models.length > 0
+          ? prev.models
+          : [...KIMI_CODE_DEFAULT_MODELS];
+      return {
+        ...prev,
+        key: formattedKey,
+        base_url: nextBaseUrl,
+        models: nextModels,
+      };
+    });
+    showSuccess(t('凭证已生成，请保存渠道以生效'));
+  };
+
+  const handleRefreshKimiCodeCredential = async () => {
+    if (!isEdit) return;
+    setKimiCodeRefreshing(true);
+    try {
+      const res = await API.post(
+        `/api/channel/${channelId}/kimicode/refresh`,
+        {},
+        { skipErrorHandler: true },
+      );
+      if (!res?.data?.success) {
+        throw new Error(res?.data?.message || t('刷新失败'));
+      }
+      showSuccess(t('凭证已刷新'));
+    } catch (error) {
+      showError(error?.message || t('刷新失败'));
+    } finally {
+      setKimiCodeRefreshing(false);
+    }
+  };
+
   useEffect(() => {
     if (![25, 26, 45, CHANNEL_TYPE_OPENCODE].includes(inputs.type)) {
       doubaoApiClickCountRef.current = 0;
@@ -1871,6 +1975,8 @@ const EditChannelModal = (props) => {
       formApiRef.current.setValue('key_mode', undefined);
     }
     // 重置本地输入，避免下次打开残留上一次的 JSON 字段值
+    setKimiCodeAuthVisible(false);
+    setKimiCodeRefreshing(false);
     setInputs(getInitValues());
     // 重置密钥显示状态
     resetKeyDisplayState();
@@ -2017,6 +2123,12 @@ const EditChannelModal = (props) => {
     let localInputs = { ...formValues };
     localInputs.param_override = inputs.param_override;
 
+    if (localInputs.type === CHANNEL_TYPE_KIMI_CODE) {
+      if (!isEdit && (batch || multiToSingle)) {
+        showInfo(t('Kimi Code 渠道不支持批量或多密钥创建'));
+        return;
+      }
+    }
     if (localInputs.type === 57) {
       if (!isEdit && batch) {
         showInfo(t('Codex 渠道不支持批量创建'));
@@ -2445,7 +2557,7 @@ const EditChannelModal = (props) => {
     localInputs.group = (localInputs.groups || []).join(',');
 
     let mode = 'single';
-    if (batch) {
+    if (batch && localInputs.type !== CHANNEL_TYPE_KIMI_CODE) {
       mode = multiToSingle ? 'multi_to_single' : 'batch';
     }
 
@@ -2578,9 +2690,12 @@ const EditChannelModal = (props) => {
 
   const batchAllowed =
     (!isEdit || isMultiKeyChannel) &&
-    ![57, CHANNEL_TYPE_QWEN_TOKEN_PLAN, CHANNEL_TYPE_MINIMAX_CODE].includes(
-      inputs.type,
-    );
+    ![
+      57,
+      CHANNEL_TYPE_QWEN_TOKEN_PLAN,
+      CHANNEL_TYPE_MINIMAX_CODE,
+      CHANNEL_TYPE_KIMI_CODE,
+    ].includes(inputs.type);
   const batchExtra = batchAllowed ? (
     <Space>
       {!isEdit && (
@@ -4046,6 +4161,98 @@ const EditChannelModal = (props) => {
                                 onSuccess={handleCodexOAuthGenerated}
                               />
                             </>
+                          ) : inputs.type === CHANNEL_TYPE_KIMI_CODE ? (
+                            <>
+                              <Form.TextArea
+                                field='key'
+                                label={
+                                  isEdit
+                                    ? t(
+                                        '密钥（编辑模式下，保存的密钥不会显示）',
+                                      )
+                                    : t('密钥')
+                                }
+                                placeholder={t(
+                                  '可点击 OAuth 登录自动生成凭证，或直接粘贴官方 kimi-code.json 凭证内容。',
+                                )}
+                                autosize
+                                showClear
+                                autoComplete='new-password'
+                                rules={
+                                  isEdit
+                                    ? []
+                                    : [
+                                        {
+                                          required: true,
+                                          message: t('请输入密钥'),
+                                        },
+                                      ]
+                                }
+                                onChange={(value) =>
+                                  handleInputChange('key', value)
+                                }
+                                extraText={
+                                  <div className='flex flex-col gap-2'>
+                                    <Text type='tertiary' size='small'>
+                                      {t(
+                                        '可点击 OAuth 登录自动生成凭证，或直接粘贴官方 kimi-code.json 凭证内容。',
+                                      )}
+                                    </Text>
+                                    <Space wrap spacing='tight'>
+                                      <Button
+                                        size='small'
+                                        type='primary'
+                                        theme='outline'
+                                        onClick={() =>
+                                          setKimiCodeAuthVisible(true)
+                                        }
+                                      >
+                                        {t('OAuth 设备码登录')}
+                                      </Button>
+                                      {isEdit && (
+                                        <>
+                                          <Button
+                                            size='small'
+                                            type='primary'
+                                            theme='outline'
+                                            onClick={handleShow2FAModal}
+                                          >
+                                            {t('查看密钥')}
+                                          </Button>
+                                          <Button
+                                            size='small'
+                                            type='primary'
+                                            theme='outline'
+                                            loading={kimiCodeRefreshing}
+                                            onClick={
+                                              handleRefreshKimiCodeCredential
+                                            }
+                                          >
+                                            {t('刷新凭证')}
+                                          </Button>
+                                        </>
+                                      )}
+                                      <Button
+                                        size='small'
+                                        type='primary'
+                                        theme='outline'
+                                        onClick={() => formatJsonField('key')}
+                                      >
+                                        {t('格式化')}
+                                      </Button>
+                                    </Space>
+                                  </div>
+                                }
+                              />
+                              <KimiCodeOAuthModal
+                                visible={kimiCodeAuthVisible}
+                                initialRegion={kimiCodeRegionFromBaseUrl(
+                                  inputs.base_url,
+                                )}
+                                onCancel={() => setKimiCodeAuthVisible(false)}
+                                onSuccess={handleKimiCodeGenerated}
+                              />
+                            </>
                           ) : inputs.type === CHANNEL_TYPE_MINIMAX_CODE ? (
                             <>
                               <Form.TextArea
@@ -4645,6 +4852,7 @@ const EditChannelModal = (props) => {
                             inputs.type !== 8 &&
                             inputs.type !== 22 &&
                             inputs.type !== 36 &&
+                            inputs.type !== CHANNEL_TYPE_KIMI_CODE &&
                             (inputs.type !== 25 || doubaoApiEditUnlocked) &&
                             (inputs.type !== CHANNEL_TYPE_OPENCODE ||
                               doubaoApiEditUnlocked) &&
@@ -4709,15 +4917,43 @@ const EditChannelModal = (props) => {
                                     value: MOONSHOT_INTL_BASE_URL,
                                     label: MOONSHOT_INTL_BASE_URL,
                                   },
-                                  {
-                                    value: KIMI_CODING_PLAN_BASE_URL,
-                                    label: t('Kimi Coding Plan'),
-                                  },
                                 ]}
                                 disabled={isIonetLocked}
                               />
                             </div>
                           )}
+
+                          {inputs.type === CHANNEL_TYPE_KIMI_CODE &&
+                            !doubaoApiEditUnlocked && (
+                              <div>
+                                <Form.Select
+                                  field='base_url'
+                                  label={t('API地址')}
+                                  placeholder={t('请选择API地址')}
+                                  filter={selectFilter}
+                                  allowCreate
+                                  autoClearSearchValue={false}
+                                  searchPosition='dropdown'
+                                  onChange={(value) =>
+                                    handleInputChange('base_url', value)
+                                  }
+                                  optionList={[
+                                    {
+                                      value: KIMI_CODE_DEFAULT_BASE_URL,
+                                      label: `${t('Kimi Code 国内地址')} (${KIMI_CODE_DEFAULT_BASE_URL})`,
+                                    },
+                                    {
+                                      value: KIMI_CODE_GLOBAL_BASE_URL,
+                                      label: `${t('Kimi Code 海外地址')} (${KIMI_CODE_GLOBAL_BASE_URL})`,
+                                    },
+                                  ]}
+                                  extraText={t(
+                                    '根地址推荐不带 /v1（带 /v1 也可兼容），支持自定义代理地址。',
+                                  )}
+                                  disabled={isIonetLocked}
+                                />
+                              </div>
+                            )}
 
                           {inputs.type === CHANNEL_TYPE_AGNES_AI &&
                             !doubaoApiEditUnlocked && (

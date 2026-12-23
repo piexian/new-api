@@ -45,6 +45,7 @@ import {
   CHANNEL_TYPE_CODEX,
   CHANNEL_TYPE_MINIMAX,
   CHANNEL_TYPE_MINIMAX_CODE,
+  CHANNEL_TYPE_KIMI_CODE,
   CHANNEL_TYPE_MOONSHOT,
   CHANNEL_TYPE_QWEN_TOKEN_PLAN,
   CHANNEL_TYPE_ZHIPU_V4,
@@ -114,6 +115,7 @@ const KIMI_CODING_PLAN_BASE_URL = 'kimi-coding-plan';
 
 const isKimiCodingPlanChannel = (record) => {
   if (!record || record.children !== undefined) return false;
+  if (record.type === CHANNEL_TYPE_KIMI_CODE) return true;
   if (record.type !== CHANNEL_TYPE_MOONSHOT) return false;
   const baseURL = String(record.base_url || '').trim();
   if (baseURL === KIMI_CODING_PLAN_BASE_URL) return true;
@@ -419,6 +421,7 @@ export const getChannelsColumns = ({
   openZhipuCodingPlanUsage,
   openZcodeStartPlanAuth,
   openKimiCodingPlanUsage,
+  openKimiCodeReauth,
   openQwenTokenPlanUsage,
   manageChannel,
   manageTag,
@@ -835,7 +838,7 @@ export const getChannelsColumns = ({
                   </Tooltip>
                 )}
                 {isKimiPlanChannel && (
-                  <Tooltip content={t('查询 Kimi Coding Plan 额度窗口')}>
+                  <Tooltip content={t('查询 Kimi Code 额度')}>
                     <Tag
                       color='blue'
                       type='light'
@@ -1035,7 +1038,8 @@ export const getChannelsColumns = ({
 
           if (
             !record.channel_info?.is_multi_key &&
-            record.type !== CHANNEL_TYPE_MINIMAX_CODE
+            record.type !== CHANNEL_TYPE_MINIMAX_CODE &&
+            record.type !== CHANNEL_TYPE_KIMI_CODE
           ) {
             moreMenuItems.push({
               node: 'item',
@@ -1067,6 +1071,19 @@ export const getChannelsColumns = ({
                     }
                   },
                 });
+              },
+            });
+          }
+
+          if (record.type === CHANNEL_TYPE_KIMI_CODE) {
+            moreMenuItems.push({
+              node: 'item',
+              name: t('Kimi Code 重新授权'),
+              type: 'tertiary',
+              disabled: !canConvertMultiKey,
+              onClick: () => {
+                if (!canConvertMultiKey) return;
+                openKimiCodeReauth(record);
               },
             });
           }

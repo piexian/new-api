@@ -413,6 +413,7 @@ export function getChannelIcon(channelType) {
     case 47: // Xinference
       return <Xinference.Color size={iconSize} />;
     case 25: // Moonshot
+    case 83: // Kimi Code
       return <Moonshot size={iconSize} />;
     case 27: // Perplexity
       return <Perplexity.Color size={iconSize} />;

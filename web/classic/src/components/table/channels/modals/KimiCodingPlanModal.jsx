@@ -75,120 +75,66 @@ const formatDurationMs = (ms, t) => {
   const v = toNumber(ms);
   if (v == null || v <= 0) return '-';
   const totalSeconds = Math.floor(v / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
+  if (days > 0) {
+    return hours > 0
+      ? `${days}${t('天')} ${hours}${t('小时')}`
+      : `${days}${t('天')}`;
+  }
   if (hours > 0) return `${hours}${t('小时')} ${minutes}${t('分')}`;
   if (minutes > 0) return `${minutes}${t('分')} ${seconds}${t('秒')}`;
   return `${seconds}${t('秒')}`;
 };
 
-const formatResetHint = (detail, t) => {
-  const candidate =
-    detail?.resetAt ??
-    detail?.reset_at ??
-    detail?.resetTime ??
-    detail?.reset_time;
-  if (candidate != null && candidate !== '') {
-    const epochMs = parseResetTime(candidate);
-    if (epochMs != null) {
-      const delta = epochMs - Date.now();
-      if (delta > 0) {
-        return `${t('剩余')} ${formatDurationMs(delta, t)}`;
-      }
-      return t('已重置');
-    }
-    return `${t('重置时间')}: ${String(candidate)}`;
-  }
-  for (const key of ['reset_in', 'resetIn', 'ttl']) {
-    const seconds = toNumber(detail?.[key]);
-    if (seconds != null && seconds > 0) {
-      return `${t('剩余')} ${formatDurationMs(seconds * 1000, t)}`;
-    }
-  }
-  return null;
+const formatResetHint = (entry, t) => {
+  const candidate = entry?.reset_time;
+  if (candidate == null || candidate === '') return null;
+  const epochMs = parseResetTime(candidate);
+  if (epochMs == null) return null;
+  const delta = epochMs - Date.now();
+  return delta > 0 ? `${t('剩余')} ${formatDurationMs(delta, t)}` : t('已重置');
 };
 
-const formatLimitLabel = (item, detail, win, index, t) => {
-  for (const key of ['name', 'title', 'scope']) {
-    const v = item?.[key] ?? detail?.[key];
-    if (v != null && String(v).trim() !== '') return String(v);
-  }
-  const duration = toNumber(
-    win?.duration ?? item?.duration ?? detail?.duration,
-  );
-  const timeUnit = String(
-    win?.timeUnit ?? item?.timeUnit ?? detail?.timeUnit ?? '',
-  ).toUpperCase();
-  if (duration && duration > 0) {
-    if (timeUnit.includes('MINUTE')) {
-      if (duration >= 60 && duration % 60 === 0) {
-        return `${duration / 60}h ${t('额度')}`;
-      }
-      return `${duration}m ${t('额度')}`;
-    }
-    if (timeUnit.includes('HOUR')) return `${duration}h ${t('额度')}`;
-    if (timeUnit.includes('DAY')) return `${duration}d ${t('额度')}`;
-    return `${duration}s ${t('额度')}`;
-  }
-  return `${t('额度')} #${index + 1}`;
-};
-
-const buildRow = (data, defaultLabel, key, resetHint) => {
-  const limit = toNumber(data?.limit) ?? 0;
-  let used = toNumber(data?.used);
-  if (used == null) {
-    const remaining = toNumber(data?.remaining);
-    if (remaining != null && limit > 0) {
-      used = Math.max(limit - remaining, 0);
-    }
-  }
-  if (used == null && limit <= 0) return null;
-  const usedSafe = used ?? 0;
-  const remaining = limit > 0 ? Math.max(limit - usedSafe, 0) : 0;
-  const percent =
-    limit > 0 ? Math.floor(clampPercent((usedSafe / limit) * 100)) : 0;
-  const labelRaw = data?.name ?? data?.title;
-  const label =
-    labelRaw != null && String(labelRaw).trim() !== ''
-      ? String(labelRaw)
-      : defaultLabel;
-  return { key, label, used: usedSafe, limit, remaining, percent, resetHint };
+const toRatioPercent = (value) => {
+  const numericValue = Number(value);
+  if (!Number.isFinite(numericValue)) return null;
+  return Math.round(Math.max(0, Math.min(1, numericValue)) * 100);
 };
 
 const normalizeRows = (payload, t) => {
-  const source = payload?.data;
-  if (!source || typeof source !== 'object') {
-    return { summary: null, limits: [] };
-  }
-  const summary = source.usage
-    ? buildRow(
-        source.usage,
-        t('总额度'),
-        'summary',
-        formatResetHint(source.usage, t),
-      )
-    : null;
-  const rawLimits = Array.isArray(source.limits) ? source.limits : [];
-  const limits = [];
-  rawLimits.forEach((item, index) => {
-    if (!item || typeof item !== 'object') return;
-    const detail =
-      item.detail && typeof item.detail === 'object' ? item.detail : item;
-    const win =
-      item.window && typeof item.window === 'object' ? item.window : {};
-    const label = formatLimitLabel(item, detail, win, index, t);
-    const resetHint = formatResetHint(detail, t);
-    const row = buildRow(detail, label, `limit-${index}`, resetHint);
-    if (row) {
-      row.label =
-        detail.name != null && String(detail.name).trim() !== ''
-          ? String(detail.name)
-          : label;
-      limits.push(row);
+  const usages =
+    payload?.usages && typeof payload.usages === 'object' ? payload.usages : {};
+  const defs = [
+    { key: 'limit_5h', label: t('5小时额度') },
+    { key: 'limit_7d', label: t('每周额度') },
+    { key: 'limit_month_total', label: t('每月总额度') },
+  ];
+  const rows = [];
+  defs.forEach(({ key, label }) => {
+    const entry = usages[key];
+    if (!entry || typeof entry !== 'object') return;
+    const percent = toRatioPercent(entry.used_ratio);
+    if (percent == null) return;
+    const row = {
+      key,
+      label,
+      percent,
+      resetHint: formatResetHint(entry, t),
+    };
+    if (key === 'limit_month_total') {
+      if (entry.kimi_ratio != null) {
+        row.kimiPercent = toRatioPercent(entry.kimi_ratio);
+      }
+      if (entry.code_ratio != null) {
+        row.codePercent = toRatioPercent(entry.code_ratio);
+      }
     }
+    rows.push(row);
   });
-  return { summary, limits };
+  return { rows };
 };
 
 const getProgressStroke = (value) => {
@@ -304,6 +250,7 @@ const KeyPager = ({
 };
 
 const KimiUsageRowCard = ({ t, row }) => {
+  const hasSplitRatio = row.kimiPercent != null || row.codePercent != null;
   return (
     <div className='rounded-lg border border-semi-color-border bg-semi-color-bg-0 p-3'>
       <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
@@ -319,17 +266,14 @@ const KimiUsageRowCard = ({ t, row }) => {
         size='small'
         style={{ marginTop: 8 }}
       />
-      <div className='mt-2 grid grid-cols-2 gap-1 text-xs text-semi-color-text-2'>
+      <div className='mt-2 flex flex-col gap-1 text-xs text-semi-color-text-2'>
         <div>
-          {t('已用')}: {row.used.toLocaleString()}
-        </div>
-        <div>
-          {t('剩余')}: {row.remaining.toLocaleString()}
-        </div>
-        <div>
-          {t('总量')}: {row.limit.toLocaleString()}
+          {t('已用')}: {row.percent}%
         </div>
         {row.resetHint && <div>{row.resetHint}</div>}
+        {hasSplitRatio && (
+          <div>{`Kimi ${row.kimiPercent ?? 0}% · Code ${row.codePercent ?? 0}%`}</div>
+        )}
       </div>
     </div>
   );
@@ -348,11 +292,22 @@ const KimiExtraUsageCard = ({ t, usage }) => {
     <div className='rounded-lg border border-semi-color-border bg-semi-color-bg-0 p-4'>
       <div className='flex items-center justify-between gap-2'>
         <div className='font-medium'>{t('额外用量')}</div>
-        {hasMonthlyLimit && (
-          <Tag color={getStatusTagColor(monthlyPercent)} size='small'>
-            {`${monthlyPercent}%`}
-          </Tag>
-        )}
+        <div className='flex items-center gap-2'>
+          {typeof usage?.enabled === 'boolean' && (
+            <Tag
+              color={usage.enabled ? 'green' : 'grey'}
+              type='light'
+              size='small'
+            >
+              {usage.enabled ? t('已启用') : t('未启用')}
+            </Tag>
+          )}
+          {hasMonthlyLimit && (
+            <Tag color={getStatusTagColor(monthlyPercent)} size='small'>
+              {`${monthlyPercent}%`}
+            </Tag>
+          )}
+        </div>
       </div>
       {hasMonthlyLimit && (
         <Progress
@@ -385,22 +340,19 @@ const KimiExtraUsageCard = ({ t, usage }) => {
           </div>
         </div>
       </div>
+      {usage?.enabled === false && (
+        <div className='mt-3'>
+          <Text type='tertiary' size='small'>
+            {t('加油包未开启时，订阅额度用尽后不会自动扣减余额。')}
+          </Text>
+        </div>
+      )}
     </div>
   );
 };
 
 const KimiCodingPlanUsageView = ({ t, payload, onRefresh }) => {
-  const { summary, limits } = useMemo(
-    () => normalizeRows(payload, t),
-    [payload, t],
-  );
-  const rawJSON = useMemo(() => {
-    const rawData = payload?.data;
-    if (rawData && typeof rawData === 'object') {
-      return JSON.stringify(rawData, null, 2);
-    }
-    return rawData ? String(rawData) : '';
-  }, [payload]);
+  const { rows } = useMemo(() => normalizeRows(payload, t), [payload, t]);
   const extraUsage =
     payload?.extra_usage && typeof payload.extra_usage === 'object'
       ? payload.extra_usage
@@ -412,6 +364,11 @@ const KimiCodingPlanUsageView = ({ t, payload, onRefresh }) => {
         <Text type='danger'>
           {payload?.message || t('获取 Kimi Coding Plan 额度失败')}
         </Text>
+        {payload?.auth_required && (
+          <Text type='warning' size='small'>
+            {t('授权已失效，请重新进行 OAuth 登录。')}
+          </Text>
+        )}
         <div className='flex justify-end'>
           <Button
             size='small'
@@ -431,9 +388,7 @@ const KimiCodingPlanUsageView = ({ t, payload, onRefresh }) => {
       <div className='rounded-lg border border-semi-color-border bg-semi-color-fill-0 p-4'>
         <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
           <div className='flex flex-wrap items-center gap-2'>
-            <div className='text-base font-semibold'>
-              {t('Kimi Coding Plan 额度')}
-            </div>
+            <div className='text-base font-semibold'>{t('Kimi Code 额度')}</div>
             <Tag color='cyan' type='light'>
               {t('Kimi')}
             </Tag>
@@ -455,12 +410,9 @@ const KimiCodingPlanUsageView = ({ t, payload, onRefresh }) => {
         </div>
       </div>
 
-      {summary || limits.length > 0 ? (
+      {rows.length > 0 ? (
         <div className='grid grid-cols-1 gap-3 lg:grid-cols-3'>
-          {summary && (
-            <KimiUsageRowCard key={summary.key} t={t} row={summary} />
-          )}
-          {limits.map((row) => (
+          {rows.map((row) => (
             <KimiUsageRowCard key={row.key} t={t} row={row} />
           ))}
         </div>
@@ -629,7 +581,7 @@ const KimiCodingPlanUsageLoader = ({ t, record, initialPayload }) => {
 
 export const openKimiCodingPlanUsageModal = ({ t, record, payload }) => {
   Modal.info({
-    title: t('Kimi Coding Plan 额度'),
+    title: t('Kimi Code 额度'),
     centered: false,
     width: 960,
     style: { maxWidth: '95vw', top: 12 },

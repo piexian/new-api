@@ -71,6 +71,7 @@ import {
   handleTestChannel,
   handleToggleChannelStatus,
   isChannelEnabled,
+  isKimiCodeChannel,
   isKimiCodingPlanChannel,
   isMiniMaxCodeChannel,
   isMiniMaxTokenPlanChannel,
@@ -117,6 +118,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     canEditSensitive && isZcodeStartPlanChannel(channel)
   const canReauthorizeMiniMaxCode =
     canEditSensitive && isMiniMaxCodeChannel(channel)
+  const canReauthorizeKimiCode = canEditSensitive && isKimiCodeChannel(channel)
 
   const convertMutation = useMutation({
     mutationFn: async () => {
@@ -176,6 +178,11 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const handleMiniMaxCodeAuth = () => {
     setCurrentRow(channel)
     setOpen('minimaxcode-auth')
+  }
+
+  const handleKimiCodeAuth = () => {
+    setCurrentRow(channel)
+    setOpen('kimicode-auth')
   }
 
   const handleFetchModels = () => {
@@ -371,6 +378,15 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             </DropdownMenuItem>
           )}
 
+          {canReauthorizeKimiCode && (
+            <DropdownMenuItem onClick={handleKimiCodeAuth}>
+              {t('Kimi Code Re-authorization')}
+              <DropdownMenuShortcut>
+                <KeyRound size={16} />
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
+
           {/* Fetch Models */}
           <DropdownMenuItem onClick={handleFetchModels}>
             {t('Fetch Models')}
@@ -435,17 +451,19 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           )}
 
           {/* Manage Keys (only for multi-key channels); MiniMax Code does not support multi-key */}
-          {!isMultiKey && !isMiniMaxCodeChannel(channel) && (
-            <DropdownMenuItem
-              disabled={!canEditSensitive}
-              onClick={() => setConvertConfirmOpen(true)}
-            >
-              {t('Convert to multi-key channel')}
-              <DropdownMenuShortcut>
-                <Key size={16} />
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
-          )}
+          {!isMultiKey &&
+            !isMiniMaxCodeChannel(channel) &&
+            !isKimiCodeChannel(channel) && (
+              <DropdownMenuItem
+                disabled={!canEditSensitive}
+                onClick={() => setConvertConfirmOpen(true)}
+              >
+                {t('Convert to multi-key channel')}
+                <DropdownMenuShortcut>
+                  <Key size={16} />
+                </DropdownMenuShortcut>
+              </DropdownMenuItem>
+            )}
           {isMultiKey && (
             <DropdownMenuItem onClick={handleManageKeys}>
               {t('Manage Keys')}

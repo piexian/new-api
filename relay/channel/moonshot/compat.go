@@ -51,7 +51,7 @@ func normalizeKimiOpenAIRequest(info *relaycommon.RelayInfo, request *dto.Genera
 func classifyKimiModel(model string, kimiCodingBase bool) kimiModelFamily {
 	model = strings.ToLower(strings.TrimSpace(model))
 	switch {
-	case model == "kimi-k3", strings.HasPrefix(model, "kimi-k3-"), strings.HasPrefix(model, "kimi-k3.1"), strings.HasPrefix(model, "kimi-k2.8"), model == "kimi-for-coding", kimiCodingBase && (model == "k3" || model == "k3-256k"):
+	case model == "kimi-k3", strings.HasPrefix(model, "kimi-k3-"), strings.HasPrefix(model, "kimi-k3."), strings.HasPrefix(model, "k3."), strings.HasPrefix(model, "kimi-k2.8"), model == "kimi-for-coding", kimiCodingBase && (model == "k3" || model == "k3-256k" || strings.HasPrefix(model, "k3-")):
 		return kimiModelK3
 	case model == "kimi-for-coding-highspeed", strings.HasPrefix(model, "kimi-k2.7-code"):
 		return kimiModelK27
@@ -114,7 +114,7 @@ func normalizeKimiK3Effort(effort string) string {
 		return "high"
 	case "xhigh", "ultra", "max":
 		return "max"
-	case "none":
+	case "none", "off", "disabled":
 		return "none"
 	default:
 		return ""

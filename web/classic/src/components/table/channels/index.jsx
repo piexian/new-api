@@ -34,6 +34,9 @@ import EditChannelModal from './modals/EditChannelModal';
 import EditTagModal from './modals/EditTagModal';
 import MultiKeyManageModal from './modals/MultiKeyManageModal';
 import ChannelUpstreamUpdateModal from './modals/ChannelUpstreamUpdateModal';
+import KimiCodeOAuthModal, {
+  kimiCodeRegionFromBaseUrl,
+} from './modals/KimiCodeOAuthModal';
 import { createCardProPagination } from '../../../helpers/utils';
 
 const ChannelsPage = () => {
@@ -55,6 +58,15 @@ const ChannelsPage = () => {
         visible={channelsData.showEdit}
         handleClose={channelsData.closeEdit}
         editingChannel={channelsData.editingChannel}
+      />
+      <KimiCodeOAuthModal
+        visible={Boolean(channelsData.kimiCodeReauthChannel)}
+        channelId={channelsData.kimiCodeReauthChannel?.id}
+        initialRegion={kimiCodeRegionFromBaseUrl(
+          channelsData.kimiCodeReauthChannel?.base_url,
+        )}
+        onCancel={channelsData.closeKimiCodeReauth}
+        onSuccess={() => channelsData.refresh()}
       />
       <BatchTagModal {...channelsData} />
       <ModelTestModal {...channelsData} />

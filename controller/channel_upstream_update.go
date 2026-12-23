@@ -307,6 +307,20 @@ func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 		return normalizeModelNames(models), nil
 	}
 
+	if channel.Type == constant.ChannelTypeKimiCode {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		oauthKey, _, err := service.EnsureFreshKimiCodeChannelCredential(ctx, channel.Id, channel.Key)
+		if err != nil {
+			return nil, err
+		}
+		models, err := service.FetchKimiCodeModels(ctx, channel.GetSetting().Proxy, baseURL, oauthKey.AccessToken)
+		if err != nil {
+			return nil, err
+		}
+		return normalizeModelNames(models), nil
+	}
+
 	if channel.Type == constant.ChannelTypeFishAudio {
 		return normalizeModelNames(fishaudio.ModelList), nil
 	}

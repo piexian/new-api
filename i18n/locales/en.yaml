@@ -366,6 +366,12 @@ channel.multi_key_unsupported: "Multi-key channel is not supported for this oper
 channel.credential_missing: "Channel credential is missing"
 channel.ollama_only: "This operation is only supported for Ollama channels"
 channel.coding_plan_only: "Channel is not a Coding Plan base"
+channel.kimicode_reauth_required: "Kimi Code credential authorization failed; please re-authorize (OAuth device flow)"
+channel.kimicode_refresh_failed: "Failed to refresh Kimi Code credential"
+channel.kimicode_key_invalid: "Kimi Code credential must be OAuth JSON containing access_token"
+channel.kimicode_usage_fetch_failed: "Failed to fetch Kimi Code usage"
+channel.kimicode_usage_auth_failed: "Kimi Code usage request unauthorized; please check channel credential"
+channel.kimicode_models_fetch_failed: "Failed to fetch Kimi Code models"
 channel.qwen_single_key_only: "Qwen Token Plan only supports single-key mode"
 channel.qwen_single_cred_only: "Qwen Token Plan only supports a single bound credential"
 channel.multi_key_one_way: "Multi-key channels cannot be converted back to single-key channels"
@@ -416,3 +422,6 @@ risk.multi_account_review_unknown_users: "User list contains users that do not e
 
 # Log query
 log.scope_invalid: "Unsupported log scope"
+oauth.kimicode_start_failed: "Failed to start Kimi Code OAuth authorization"
+oauth.kimicode_poll_retry: "Kimi Code OAuth status query failed; please retry"
+oauth.kimicode_save_failed: "Failed to save Kimi Code OAuth credential to channel"

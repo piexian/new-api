@@ -42,6 +42,7 @@ type DialogType =
   | 'plan-usage'
   | 'start-plan-auth'
   | 'minimaxcode-auth'
+  | 'kimicode-auth'
   | 'fetch-models'
   | 'ollama-models'
   | 'multi-key-manage'

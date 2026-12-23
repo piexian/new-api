@@ -63,3 +63,22 @@ func TestNormalizeProtocolSupportMovesGeminiChatToCompatFlag(t *testing.T) {
 	require.True(t, normalized.UpstreamOpenAICompatEnabled)
 	require.Nil(t, normalized.ProtocolSupport)
 }
+
+func TestKimiCodeProtocolSupportDefaultsAndOverrides(t *testing.T) {
+	channelType := constant.ChannelTypeKimiCode
+	defaults := DefaultChannelProtocolSupport(channelType, "", dto.ChannelSettings{})
+	require.True(t, defaults.Chat)
+	require.True(t, defaults.Responses)
+	require.True(t, defaults.Messages)
+	require.False(t, defaults.Gemini)
+	require.True(t, streamSupportedChannels[channelType])
+
+	setting := dto.ChannelSettings{ProtocolSupport: &dto.ChannelProtocolSupport{Chat: protocolBool(false), Responses: protocolBool(true), Gemini: protocolBool(false)}}
+	require.False(t, ProtocolSupportLocked(channelType, "", setting))
+	normalized := NormalizeProtocolSupportOverrides(channelType, "", setting)
+	require.NotNil(t, normalized.ProtocolSupport)
+	require.NotNil(t, normalized.ProtocolSupport.Chat)
+	require.False(t, *normalized.ProtocolSupport.Chat)
+	require.Nil(t, normalized.ProtocolSupport.Responses)
+	require.Nil(t, normalized.ProtocolSupport.Gemini)
+}

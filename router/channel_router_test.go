@@ -25,6 +25,12 @@ func TestChannelDeleteRoutesUseSensitiveWritePermission(t *testing.T) {
 	assertChannelRoutePermission(t, http.MethodDelete, "/disabled", authz.ChannelSensitiveWrite, controller.DeleteDisabledChannel)
 	assertChannelRoutePermission(t, http.MethodPut, "/", authz.ChannelWrite, controller.UpdateChannel)
 	assertChannelRoutePermission(t, http.MethodPut, "/tag", authz.ChannelWrite, controller.EditTagChannels)
+	assertChannelRoutePermission(t, http.MethodPost, "/:id/kimicode/oauth/start", authz.ChannelSensitiveWrite, controller.StartKimiCodeAuthForChannel)
+	assertChannelRoutePermission(t, http.MethodPost, "/:id/kimicode/oauth/poll", authz.ChannelSensitiveWrite, controller.PollKimiCodeAuthForChannel)
+	assertChannelRoutePermission(t, http.MethodPost, "/:id/kimicode/refresh", authz.ChannelSensitiveWrite, controller.RefreshKimiCodeChannelCredential)
+	assertChannelRoutePermission(t, http.MethodGet, "/:id/kimi/coding_plan/usage", authz.ChannelRead, controller.GetKimiCodingPlanUsage)
+	assertChannelRoutePermission(t, http.MethodPost, "/kimicode/oauth/start", authz.ChannelSensitiveWrite, controller.StartKimiCodeAuth)
+	assertChannelRoutePermission(t, http.MethodPost, "/kimicode/oauth/poll", authz.ChannelSensitiveWrite, controller.PollKimiCodeAuth)
 	assertChannelRoutePermission(t, http.MethodPost, "/batch/tag", authz.ChannelWrite, controller.BatchSetChannelTag)
 }
 
@@ -79,6 +85,11 @@ func TestSetApiRouterRegistersPermissionRoutes(t *testing.T) {
 		http.MethodPost + " /api/channel/:id/zcode/start_plan/auth/init",
 		http.MethodGet + " /api/channel/:id/zcode/start_plan/auth/poll",
 		http.MethodGet + " /api/channel/:id/kimi/coding_plan/usage",
+		http.MethodPost + " /api/channel/kimicode/oauth/start",
+		http.MethodPost + " /api/channel/kimicode/oauth/poll",
+		http.MethodPost + " /api/channel/:id/kimicode/oauth/start",
+		http.MethodPost + " /api/channel/:id/kimicode/oauth/poll",
+		http.MethodPost + " /api/channel/:id/kimicode/refresh",
 		http.MethodGet + " /api/channel/:id/qwen/token_plan/usage",
 		http.MethodPost + " /api/channel/minimaxcode/oauth/start",
 		http.MethodPost + " /api/channel/minimaxcode/oauth/poll",

@@ -80,6 +80,7 @@ const (
 	ChannelTypeSGLang             = 80
 	ChannelTypeMiniMaxCode        = 81
 	ChannelTypeFishAudio          = 82
+	ChannelTypeKimiCode           = 83
 	ChannelTypeDummy              // this one is only for count, do not add any channel after this
 )
 
@@ -167,6 +168,7 @@ var ChannelBaseURLs = []string{
 	"http://localhost:30000",      //80 SGLang
 	"https://agent.minimax.cn",    //81 MiniMax Code
 	FishAudioDefaultBaseURL,       //82 Fish Audio
+	"https://api.kimi.com/coding", //83 Kimi Code
 }
 
 var ChannelTypeNames = map[int]string{
@@ -249,6 +251,7 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeSGLang:             "SGLang",
 	ChannelTypeMiniMaxCode:        "MiniMax Code",
 	ChannelTypeFishAudio:          "Fish Audio",
+	ChannelTypeKimiCode:           "Kimi Code",
 }
 
 func GetChannelTypeName(channelType int) string {

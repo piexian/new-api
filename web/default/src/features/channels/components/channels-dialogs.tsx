@@ -16,7 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQueryClient } from '@tanstack/react-query'
+
 import { CHANNEL_TYPE_VLLM, CHANNEL_TYPE_SGLANG } from '../constants'
+import { channelsQueryKeys } from '../lib'
+import { kimiCodeRegionFromBaseUrl } from '../lib/kimicode'
 import { useChannels } from './channels-provider'
 import { BalanceQueryDialog } from './dialogs/balance-query-dialog'
 import { ChannelTestDialog } from './dialogs/channel-test-dialog'
@@ -24,6 +28,7 @@ import { CopyChannelDialog } from './dialogs/copy-channel-dialog'
 import { EditTagDialog } from './dialogs/edit-tag-dialog'
 import { FetchModelsDialog } from './dialogs/fetch-models-dialog'
 import { InferenceStatusDialog } from './dialogs/inference-status-dialog'
+import { KimiCodeAuthDialog } from './dialogs/kimicode-auth-dialog'
 import { MiniMaxCodeAuthDialog } from './dialogs/minimaxcode-auth-dialog'
 import { MultiKeyManageDialog } from './dialogs/multi-key-manage-dialog'
 import { OllamaModelsDialog } from './dialogs/ollama-models-dialog'
@@ -35,7 +40,7 @@ import { ChannelMutateDrawer } from './drawers/channel-mutate-drawer'
 
 export function ChannelsDialogs() {
   const { open, setOpen, currentRow, upstream } = useChannels()
-
+  const queryClient = useQueryClient()
   return (
     <>
       {/* Channel Create/Update Drawer */}
@@ -73,6 +78,19 @@ export function ChannelsDialogs() {
       <MiniMaxCodeAuthDialog
         open={open === 'minimaxcode-auth'}
         onOpenChange={(v) => !v && setOpen(null)}
+      />
+
+      {/* Kimi Code Re-authorization Dialog */}
+      <KimiCodeAuthDialog
+        open={open === 'kimicode-auth'}
+        onOpenChange={(v) => !v && setOpen(null)}
+        channelId={currentRow?.id}
+        initialRegion={kimiCodeRegionFromBaseUrl(currentRow?.base_url)}
+        onAuthorized={() => {
+          void queryClient.invalidateQueries({
+            queryKey: channelsQueryKeys.all,
+          })
+        }}
       />
 
       {/* Fetch Models Dialog */}

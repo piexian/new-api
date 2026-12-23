@@ -143,11 +143,13 @@ import {
   getGroups,
   getPrefillGroups,
   refreshCodexCredential,
+  refreshKimiCodeCredential,
   refreshMiniMaxCodeCredential,
   resolveChannelProtocolSupport,
 } from '../../api'
 import {
   ADD_MODE_OPTIONS,
+  CHANNEL_TYPE_KIMI_CODE,
   CHANNEL_STATUS_LABELS,
   CHANNEL_TYPE_OPTIONS,
   CHANNEL_TYPE_WARNINGS,
@@ -181,6 +183,12 @@ import {
   withProtocolOverride,
 } from '../../lib'
 import {
+  KIMI_CODE_DEFAULT_BASE_URL,
+  KIMI_CODE_DEFAULT_MODELS,
+  KIMI_CODE_GLOBAL_BASE_URL,
+  kimiCodeRegionFromBaseUrl,
+} from '../../lib/kimicode'
+import {
   acceptMiniMaxCodeRiskDisclaimer,
   hasAcceptedMiniMaxCodeRiskDisclaimer,
 } from '../../lib/minimaxcode'
@@ -192,6 +200,7 @@ import type { Channel } from '../../types'
 import { useChannels } from '../channels-provider'
 import { AdvancedCustomEditorDialog } from '../dialogs/advanced-custom-editor-dialog'
 import { FetchModelsDialog } from '../dialogs/fetch-models-dialog'
+import { KimiCodeAuthDialog } from '../dialogs/kimicode-auth-dialog'
 import { MiniMaxCodeAuthDialog } from '../dialogs/minimaxcode-auth-dialog'
 import {
   MissingModelsConfirmationDialog,
@@ -212,7 +221,6 @@ import {
 const ZHIPU_CODING_PLAN_BASE_URL = 'glm-coding-plan'
 const ZHIPU_CODING_PLAN_INTERNATIONAL_BASE_URL = 'glm-coding-plan-international'
 const ZCODE_START_PLAN_BASE_URL = 'zcode-start-plan'
-const KIMI_CODING_PLAN_BASE_URL = 'kimi-coding-plan'
 const DOUBAO_CODING_PLAN_BASE_URL = 'doubao-coding-plan'
 const DOUBAO_AGENT_PLAN_BASE_URL = 'doubao-agent-plan'
 const DOUBAO_PLAN_DEFAULT_MODEL = 'ark-code-latest'
@@ -698,6 +706,8 @@ export function ChannelMutateDrawer({
   const [minimaxCodeDisclaimerOpen, setMinimaxCodeDisclaimerOpen] =
     useState(false)
   const [isMinimaxCodeRefreshing, setIsMinimaxCodeRefreshing] = useState(false)
+  const [kimiCodeAuthOpen, setKimiCodeAuthOpen] = useState(false)
+  const [isKimiCodeRefreshing, setIsKimiCodeRefreshing] = useState(false)
   const [qwenAPIKeyInput, setQwenAPIKeyInput] = useState('')
   const initialModelsRef = useRef<string[]>([])
   const initialModelMappingRef = useRef<string>('')
@@ -979,7 +989,7 @@ export function ChannelMutateDrawer({
     multiKeyMode === 'batch' || multiKeyMode === 'multi_to_single'
   const isChannelDetailLoading = isEditing && isChannelLoading
   const supportsMultiKeyAddMode =
-    ![57, 69, 81].includes(currentType) &&
+    ![57, 69, 81, 83].includes(currentType) &&
     !(currentType === 41 && vertexKeyType === 'api_key')
   const addModeOptions = useMemo(
     () =>
@@ -1466,22 +1476,39 @@ export function ChannelMutateDrawer({
         form.setValue('models', MINIMAX_CODE_DEFAULT_MODELS.join(','))
       }
     }
+    // Type 83 (Kimi Code) - default base_url and models
+    if (currentType === CHANNEL_TYPE_KIMI_CODE) {
+      const currentBaseUrlValue = form.getValues('base_url')
+      if (!currentBaseUrlValue || currentBaseUrlValue === '') {
+        form.setValue('base_url', KIMI_CODE_DEFAULT_BASE_URL)
+      }
+      const currentModels = form.getValues('models')
+      if (!currentModels || parseModelsString(currentModels).length === 0) {
+        form.setValue('models', KIMI_CODE_DEFAULT_MODELS.join(','))
+      }
+    }
   }, [currentType, isEditing, form])
 
   useEffect(() => {
-    if (isEditing || supportsMultiKeyAddMode) return
+    if (
+      (isEditing && currentType !== CHANNEL_TYPE_KIMI_CODE) ||
+      supportsMultiKeyAddMode
+    ) {
+      return
+    }
     if (multiKeyMode && multiKeyMode !== 'single') {
       form.setValue('multi_key_mode', 'single', {
         shouldDirty: true,
         shouldValidate: true,
       })
     }
-  }, [form, isEditing, multiKeyMode, supportsMultiKeyAddMode])
+  }, [currentType, form, isEditing, multiKeyMode, supportsMultiKeyAddMode])
 
   // Validate base_url - warn if it ends with /v1
   useEffect(() => {
     const isKimiCodingV1Base =
-      currentType === 25 && /\/coding\/v1\/?$/i.test(currentBaseUrl || '')
+      (currentType === 25 || currentType === CHANNEL_TYPE_KIMI_CODE) &&
+      /\/coding\/v1\/?$/i.test(currentBaseUrl || '')
     if (
       !currentBaseUrl ||
       !currentBaseUrl.endsWith('/v1') ||
@@ -1605,6 +1632,30 @@ export function ChannelMutateDrawer({
       setIsMinimaxCodeRefreshing(false)
     }
   }, [channelId, queryClient, t])
+
+  const handleRefreshKimiCodeCredential = useCallback(async () => {
+    if (!channelId) return
+    setIsKimiCodeRefreshing(true)
+    try {
+      const res = await refreshKimiCodeCredential(channelId)
+      if (!res.success) {
+        throw new Error(res.message || t('Failed to refresh credential'))
+      }
+      // 后端已写入新凭证，清空表单内残留 key 以免随后保存时覆盖回旧 token
+      form.setValue('key', '', { shouldDirty: false, shouldValidate: true })
+      toast.success(t('Credential refreshed'))
+      queryClient.invalidateQueries({
+        queryKey: channelsQueryKeys.detail(channelId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: channelsQueryKeys.lists(),
+      })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('Refresh failed'))
+    } finally {
+      setIsKimiCodeRefreshing(false)
+    }
+  }, [channelId, form, queryClient, t])
 
   const handleStartMiniMaxCodeAuth = useCallback(() => {
     if (!hasAcceptedMiniMaxCodeRiskDisclaimer()) {
@@ -2820,7 +2871,6 @@ export function ChannelMutateDrawer({
                                           '',
                                           MOONSHOT_DEFAULT_BASE_URL,
                                           MOONSHOT_INTL_BASE_URL,
-                                          KIMI_CODING_PLAN_BASE_URL,
                                         ].includes(String(field.value || ''))
                                           ? field.value || '__default__'
                                           : undefined
@@ -2839,7 +2889,6 @@ export function ChannelMutateDrawer({
                                             ![
                                               MOONSHOT_DEFAULT_BASE_URL,
                                               MOONSHOT_INTL_BASE_URL,
-                                              KIMI_CODING_PLAN_BASE_URL,
                                             ].includes(String(field.value)) && (
                                               <SelectItem
                                                 value={String(field.value)}
@@ -2859,11 +2908,6 @@ export function ChannelMutateDrawer({
                                             value={MOONSHOT_INTL_BASE_URL}
                                           >
                                             {MOONSHOT_INTL_BASE_URL}
-                                          </SelectItem>
-                                          <SelectItem
-                                            value={KIMI_CODING_PLAN_BASE_URL}
-                                          >
-                                            {t('Kimi Coding Plan')}
                                           </SelectItem>
                                         </SelectGroup>
                                       </SelectContent>
@@ -3469,8 +3513,59 @@ export function ChannelMutateDrawer({
                               />
                             )}
 
+                            {/* Kimi Code (type 83) */}
+                            {currentType === CHANNEL_TYPE_KIMI_CODE && (
+                              <FormField
+                                control={form.control}
+                                name='base_url'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>{t('Base URL')}</FormLabel>
+                                    <FormControl>
+                                      <Input
+                                        placeholder={KIMI_CODE_DEFAULT_BASE_URL}
+                                        {...field}
+                                      />
+                                    </FormControl>
+                                    <div className='flex flex-wrap gap-2 pt-1'>
+                                      <Button
+                                        type='button'
+                                        variant='outline'
+                                        size='sm'
+                                        onClick={() =>
+                                          field.onChange(
+                                            KIMI_CODE_DEFAULT_BASE_URL
+                                          )
+                                        }
+                                      >
+                                        {t('Kimi Code China endpoint')}
+                                      </Button>
+                                      <Button
+                                        type='button'
+                                        variant='outline'
+                                        size='sm'
+                                        onClick={() =>
+                                          field.onChange(
+                                            KIMI_CODE_GLOBAL_BASE_URL
+                                          )
+                                        }
+                                      >
+                                        {t('Kimi Code Global endpoint')}
+                                      </Button>
+                                    </div>
+                                    <FormDescription>
+                                      {t(
+                                        'Default: https://api.kimi.com/coding (Global: https://api.kimi.ai/coding), root URL without /v1'
+                                      )}
+                                    </FormDescription>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            )}
+
                             {/* General base_url for other types */}
-                            {![3, 8, 22, 25, 26, 36, 45, 63, 65].includes(
+                            {![3, 8, 22, 25, 26, 36, 45, 63, 65, 83].includes(
                               currentType
                             ) && (
                               <FormField
@@ -4012,6 +4107,61 @@ export function ChannelMutateDrawer({
                                     <AlertDescription>
                                       {t(
                                         'Disclaimer: Personal use only. Do not distribute or share any credentials. This channel logs in with your personal MiniMax account via OAuth; use it only if you understand the flow and risks, and comply with MiniMax terms and policies.'
+                                      )}
+                                    </AlertDescription>
+                                  </Alert>
+                                </div>
+                              )}
+
+                              {currentType === CHANNEL_TYPE_KIMI_CODE && (
+                                <div className='border-border/60 flex flex-col gap-3 border-y py-4'>
+                                  <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
+                                    <div className='text-muted-foreground text-xs'>
+                                      {t(
+                                        'Kimi Code channels use an official OAuth credential. Sign in via device authorization or paste an official kimi-code.json credential.'
+                                      )}
+                                    </div>
+                                    <div className='flex flex-wrap items-center gap-2'>
+                                      <Button
+                                        type='button'
+                                        variant='outline'
+                                        size='sm'
+                                        onClick={() =>
+                                          setKimiCodeAuthOpen(true)
+                                        }
+                                      >
+                                        <KeyRound className='mr-2 h-4 w-4' />
+                                        {t('OAuth Device Login')}
+                                      </Button>
+                                      {isEditing && channelId && (
+                                        <Button
+                                          type='button'
+                                          variant='outline'
+                                          size='sm'
+                                          onClick={() => {
+                                            void handleRefreshKimiCodeCredential()
+                                          }}
+                                          disabled={
+                                            sensitiveLocked ||
+                                            isKimiCodeRefreshing
+                                          }
+                                        >
+                                          {isKimiCodeRefreshing ? (
+                                            <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                                          ) : (
+                                            <RefreshCw className='mr-2 h-4 w-4' />
+                                          )}
+                                          {isKimiCodeRefreshing
+                                            ? t('Refreshing...')
+                                            : t('Refresh credential')}
+                                        </Button>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <Alert className='border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-50'>
+                                    <AlertDescription>
+                                      {t(
+                                        'Tip: Device login creates a separate device session. Pasting a local CLI credential file shares its rotating refresh token with the local CLI.'
                                       )}
                                     </AlertDescription>
                                   </Alert>
@@ -6016,6 +6166,33 @@ export function ChannelMutateDrawer({
         onOpenChange={setMinimaxCodeAuthOpen}
         onKeyGenerated={(key) => {
           form.setValue('key', key, { shouldDirty: true, shouldValidate: true })
+          toast.success(t('Credential generated'))
+        }}
+      />
+
+      {/* Kimi Code OAuth Device Login (fills credential into form) */}
+      <KimiCodeAuthDialog
+        open={kimiCodeAuthOpen}
+        onOpenChange={setKimiCodeAuthOpen}
+        initialRegion={kimiCodeRegionFromBaseUrl(form.getValues('base_url'))}
+        onKeyGenerated={(key, info) => {
+          form.setValue('key', key, { shouldDirty: true, shouldValidate: true })
+          const currentBaseUrl = String(form.getValues('base_url') || '').trim()
+          const normalizedCurrentBase = currentBaseUrl.replace(/\/+$/, '')
+          const officialRoots = [
+            '',
+            KIMI_CODE_DEFAULT_BASE_URL,
+            KIMI_CODE_GLOBAL_BASE_URL,
+          ]
+          if (info.base_url && officialRoots.includes(normalizedCurrentBase)) {
+            form.setValue('base_url', info.base_url, { shouldDirty: true })
+          }
+          const currentModels = form.getValues('models')
+          if (!currentModels || parseModelsString(currentModels).length === 0) {
+            form.setValue('models', KIMI_CODE_DEFAULT_MODELS.join(','), {
+              shouldDirty: true,
+            })
+          }
           toast.success(t('Credential generated'))
         }}
       />

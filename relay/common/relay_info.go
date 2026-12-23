@@ -365,6 +365,7 @@ var streamSupportedChannels = map[int]bool{
 	constant.ChannelTypeMoonshot:       true,
 	constant.ChannelTypeMiniMax:        true,
 	constant.ChannelTypeMiniMaxCode:    true,
+	constant.ChannelTypeKimiCode:       true,
 	constant.ChannelTypePoe:            true,
 	constant.ChannelTypeSiliconFlow:    true,
 	constant.ChannelTypeXunfeiMaaS:     true,

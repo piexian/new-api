@@ -65,6 +65,7 @@ export const useChannelsData = () => {
   const [showEdit, setShowEdit] = useState(false);
   const [enableBatchDelete, setEnableBatchDelete] = useState(false);
   const [editingChannel, setEditingChannel] = useState({ id: undefined });
+  const [kimiCodeReauthChannel, setKimiCodeReauthChannel] = useState(null);
   const [showEditTag, setShowEditTag] = useState(false);
   const [editingTag, setEditingTag] = useState('');
   const [selectedChannels, setSelectedChannels] = useState([]);
@@ -835,6 +836,15 @@ export const useChannelsData = () => {
     });
   };
 
+  const openKimiCodeReauth = (record) => {
+    if (!record?.id) return;
+    setKimiCodeReauthChannel(record);
+  };
+
+  const closeKimiCodeReauth = () => {
+    setKimiCodeReauthChannel(null);
+  };
+
   const openQwenTokenPlanUsage = (record) => {
     openQwenTokenPlanUsageModal({
       t,
@@ -1300,6 +1310,9 @@ export const useChannelsData = () => {
     openZhipuCodingPlanUsage,
     openZcodeStartPlanAuth,
     openKimiCodingPlanUsage,
+    openKimiCodeReauth,
+    kimiCodeReauthChannel,
+    closeKimiCodeReauth,
     openQwenTokenPlanUsage,
     fixChannelsAbilities,
     checkOllamaVersion,

@@ -170,6 +170,22 @@ function isCodexCredential(value: string | undefined): boolean {
   }
 }
 
+function isKimiCodeCredential(value: string | undefined): boolean {
+  const trimmed = value?.trim() || ''
+  if (!trimmed) return true
+  if (!trimmed.startsWith('{')) return false
+  try {
+    const parsed = parseOptionalJson(trimmed)
+    return (
+      isJsonObjectValue(parsed) &&
+      typeof parsed.access_token === 'string' &&
+      parsed.access_token.trim().length > 0
+    )
+  } catch {
+    return false
+  }
+}
+
 function isVertexJsonKey(value: string | undefined): boolean {
   try {
     const parsed = parseOptionalJson(value)
@@ -384,6 +400,23 @@ export const channelFormSchema = z
           ctx,
           'multi_key_mode',
           'MiniMax Code channels do not support batch creation'
+        )
+      }
+    }
+
+    if (data.type === 83) {
+      if (data.multi_key_mode && data.multi_key_mode !== 'single') {
+        addRequiredIssue(
+          ctx,
+          'multi_key_mode',
+          'Kimi Code channels do not support batch creation'
+        )
+      }
+      if (data.key?.trim() && !isKimiCodeCredential(data.key)) {
+        addRequiredIssue(
+          ctx,
+          'key',
+          'Kimi Code credential must be a JSON object with access_token'
         )
       }
     }

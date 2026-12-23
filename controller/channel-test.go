@@ -79,6 +79,9 @@ func normalizeChannelTestEndpoint(channel *model.Channel, modelName, endpointTyp
 	if channel != nil && channel.Type == constant.ChannelTypeMiniMaxCode {
 		return string(constant.EndpointTypeAnthropic)
 	}
+	if channel != nil && channel.Type == constant.ChannelTypeKimiCode {
+		return string(constant.EndpointTypeOpenAI)
+	}
 	if channel != nil && (channel.Type == constant.ChannelTypeOpenCode || channel.Type == constant.ChannelTypeFishAudio) {
 		endpointTypes := common.GetEndpointTypesByChannelType(channel.Type, modelName)
 		if len(endpointTypes) > 0 {
