@@ -5,6 +5,16 @@
     "default",
     "classic"
   ],
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "decode-uri-component": "0.5.1",
+    "js-yaml": "4.3.3",
+    "minimist": "1.2.8",
+    "parse5": "8.1.1",
+    "systeminformation": "5.33.40",
+    "tinypool": "2.2.0",
+    "undici": "7.30.5"
+  },
   "catalog": {
     "@lobehub/icons": "^5.10.1",
     "@rsbuild/core": "^2.1.4",

@@ -454,7 +454,10 @@ export async function getMiniMaxTokenPlanUsage(
   }
   const res = await api.get(`/api/channel/${channelId}/minimax/usage`, {
     ...config,
-    params: { key_index: Math.max(Math.floor(keyIndex), 0) },
+    params: { key_index: Math.max(Math.floor(keyIndex), 0) } as Record<
+      string,
+      number
+    >,
   })
   return res.data
 }
@@ -471,7 +474,10 @@ export async function getZhipuCodingPlanUsage(
     `/api/channel/${channelId}/zhipu/coding_plan/usage`,
     {
       ...config,
-      params: { key_index: Math.max(Math.floor(keyIndex), 0) },
+      params: { key_index: Math.max(Math.floor(keyIndex), 0) } as Record<
+        string,
+        number
+      >,
     }
   )
   return res.data
@@ -546,7 +552,10 @@ export async function getKimiCodingPlanUsage(
     `/api/channel/${channelId}/kimi/coding_plan/usage`,
     {
       ...config,
-      params: { key_index: Math.max(Math.floor(keyIndex), 0) },
+      params: { key_index: Math.max(Math.floor(keyIndex), 0) } as Record<
+        string,
+        number
+      >,
     }
   )
   return res.data
@@ -562,7 +571,10 @@ export async function getQwenTokenPlanUsage(
   }
   const res = await api.get(`/api/channel/${channelId}/qwen/token_plan/usage`, {
     ...config,
-    params: { key_index: Math.max(Math.floor(keyIndex), 0) },
+    params: { key_index: Math.max(Math.floor(keyIndex), 0) } as Record<
+      string,
+      number
+    >,
   })
   return res.data
 }
