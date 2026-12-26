@@ -14,13 +14,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const (
-	loggerINFO  = "INFO"
-	loggerWarn  = "WARN"
-	loggerError = "ERR"
-	loggerDebug = "DEBUG"
-)
-
 const maxLogCount = 1000000
 
 var logCount int
@@ -35,8 +28,6 @@ func GetCurrentLogPath() string {
 	defer currentLogPathMu.RUnlock()
 	return currentLogPath
 }
-
-const RequestIDKey = "X-Oneapi-Request-Id"
 
 var WriterMu sync.RWMutex
 var debugEnabled bool
@@ -83,43 +74,35 @@ func setupFile(dir string) {
 	}
 }
 
-func LogInfo(ctx context.Context, msg string) {
-	logHelper(ctx, loggerINFO, msg)
-}
-
-func LogWarn(ctx context.Context, msg string) {
-	logHelper(ctx, loggerWarn, msg)
-}
-
-func LogError(ctx context.Context, msg string) {
-	logHelper(ctx, loggerError, msg)
-}
-
+func LogInfo(ctx context.Context, msg string)  { Log(ctx, Event{Level: Info, Message: msg}) }
+func LogWarn(ctx context.Context, msg string)  { Log(ctx, Event{Level: Warn, Message: msg}) }
+func LogError(ctx context.Context, msg string) { Log(ctx, Event{Level: Error, Message: msg}) }
+func LogFatal(v ...any)                        { Log(nil, Event{Level: Fatal, Message: fmt.Sprint(v...)}); os.Exit(1) }
 func LogDebug(ctx context.Context, msg string, args ...any) {
-	if debugEnabled {
-		if len(args) > 0 {
-			msg = fmt.Sprintf(msg, args...)
-		}
-		logHelper(ctx, loggerDebug, msg)
+	if !debugEnabled {
+		return
 	}
+	if len(args) > 0 {
+		msg = fmt.Sprintf(msg, args...)
+	}
+	Log(ctx, Event{Level: Debug, Message: msg})
 }
 
-func logHelper(ctx context.Context, level string, msg string) {
-	var id any = "SYSTEM"
-	if ctx != nil {
-		if requestID := ctx.Value(RequestIDKey); requestID != nil {
-			id = requestID
-		}
+func Log(ctx context.Context, e Event) {
+	if e.Level == Debug && !debugEnabled {
+		return
 	}
-	now := time.Now()
+	e = prepare(ctx, e)
 	WriterMu.RLock()
 	writer := gin.DefaultErrorWriter
-	if level == loggerINFO {
+	if e.Level == Info {
 		writer = gin.DefaultWriter
 	}
-	_, _ = fmt.Fprintf(writer, "[%s] %v | %s | %s \n", level, now.Format("2006/01/02 - 15:04:05"), id, msg)
+	if _, err := writer.Write(e.line()); err != nil {
+		fmt.Fprintln(os.Stderr, "runtime log write failed:", err)
+	}
 	WriterMu.RUnlock()
-	logCount++ // we don't need accurate count, so no lock here
+	logCount++
 	if logCount > maxLogCount && !setupLogWorking {
 		logCount = 0
 		setupLogWorking = true
