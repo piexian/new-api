@@ -59,6 +59,7 @@ import {
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
+import { useIsRoot } from '@/hooks/use-admin'
 import { api } from '@/lib/api'
 import dayjs from '@/lib/dayjs'
 import { formatTimestampToDate } from '@/lib/format'
@@ -78,6 +79,7 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 import type { LogCleanupTask } from '../types'
+import { RuntimeLogs } from './runtime-logs'
 
 const logSettingsSchema = z.object({
   LogConsumeEnabled: z.boolean(),
@@ -95,6 +97,7 @@ type ServerLogInfo = {
   enabled: boolean
   log_dir: string
   file_count: number
+  legacy_count: number
   total_size: number
   oldest_time?: string
   newest_time?: string
@@ -147,6 +150,7 @@ export function LogSettingsSection({
   forceRecordIpLogEnabled,
 }: LogSettingsSectionProps) {
   const { t } = useTranslation()
+  const isRoot = useIsRoot()
   const updateOption = useUpdateOption()
   const form = useForm<LogSettingsFormValues>({
     resolver: zodResolver(logSettingsSchema),
@@ -168,6 +172,10 @@ export function LogSettingsSection({
   const [serverLogCleanupMode, setServerLogCleanupMode] = useState('by_count')
   const [serverLogCleanupValue, setServerLogCleanupValue] = useState(10)
   const [serverLogCleanupLoading, setServerLogCleanupLoading] = useState(false)
+  const legacyNotice = t(
+    'Legacy oneapi files: {{legacy}}. These files are read-only and excluded from cleanup.',
+    { legacy: serverLogInfo?.legacy_count ?? '—' }
+  )
 
   const fetchServerLogInfo = useCallback(async () => {
     try {
@@ -520,6 +528,9 @@ export function LogSettingsSection({
                     </div>
                   )}
                 </div>
+                <p className='text-muted-foreground mt-2 text-xs'>
+                  {legacyNotice}
+                </p>
               </div>
 
               <div className='flex flex-wrap items-end gap-3'>
@@ -601,6 +612,8 @@ export function LogSettingsSection({
                                 value: serverLogCleanupValue,
                               }
                             )}
+                        <br />
+                        {legacyNotice}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -619,12 +632,12 @@ export function LogSettingsSection({
           ) : (
             <Alert>
               <AlertDescription>
-                {t(
-                  'Server logging is not enabled (log directory not configured)'
-                )}
+                <div>{t('File logging is disabled.')}</div>
+                <div className='mt-1 text-xs'>{legacyNotice}</div>
               </AlertDescription>
             </Alert>
           ))}
+        {isRoot && <RuntimeLogs />}
       </div>
 
       <AlertDialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>

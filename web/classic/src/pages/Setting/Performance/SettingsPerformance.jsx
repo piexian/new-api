@@ -37,11 +37,13 @@ import {
 import {
   compareObjects,
   API,
+  isRoot,
   showError,
   showSuccess,
   showWarning,
 } from '../../../helpers';
 import { useTranslation } from 'react-i18next';
+import RuntimeLogs from './RuntimeLogs';
 
 const { Text } = Typography;
 
@@ -497,6 +499,13 @@ export default function SettingsPerformance(props) {
                   value: logInfo.file_count,
                 },
                 {
+                  key: t('Legacy oneapi files'),
+                  value: t(
+                    'Read-only: {{count}} legacy files are excluded from cleanup.',
+                    { count: logInfo.legacy_count ?? '—' },
+                  ),
+                },
+                {
                   key: t('日志总大小'),
                   value: formatBytes(logInfo.total_size),
                 },
@@ -580,10 +589,21 @@ export default function SettingsPerformance(props) {
         ) : (
           <Banner
             type='warning'
-            description={t('服务器日志功能未启用（未配置日志目录）')}
+            description={
+              <div>
+                <div>{t('服务器日志功能未启用（未配置日志目录）')}</div>
+                <div>
+                  {t(
+                    'Read-only: {{count}} legacy files are excluded from cleanup.',
+                    { count: logInfo?.legacy_count ?? '—' },
+                  )}
+                </div>
+              </div>
+            }
           />
         )}
       </Form.Section>
+      {isRoot() && <RuntimeLogs />}
 
       {/* 性能统计 */}
       <Spin spinning={statsLoading}>
