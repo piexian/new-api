@@ -11,7 +11,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
-	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	dto "github.com/QuantumNous/new-api/relaykit/dto"
@@ -843,11 +842,11 @@ func TransferAffQuota(c *gin.Context) {
 		return
 	}
 	recordUserSecurityAudit(c, id, "user.aff_transfer", map[string]interface{}{
-		"quota":            logger.LogQuota(tran.Quota),
-		"aff_quota_before": logger.LogQuota(beforeAffQuota),
-		"aff_quota_after":  logger.LogQuota(beforeAffQuota - tran.Quota),
-		"quota_before":     logger.LogQuota(beforeQuota),
-		"quota_after":      logger.LogQuota(beforeQuota + tran.Quota),
+		"quota":            operation_setting.FormatQuotaWithUnit(tran.Quota),
+		"aff_quota_before": operation_setting.FormatQuotaWithUnit(beforeAffQuota),
+		"aff_quota_after":  operation_setting.FormatQuotaWithUnit(beforeAffQuota - tran.Quota),
+		"quota_before":     operation_setting.FormatQuotaWithUnit(beforeQuota),
+		"quota_after":      operation_setting.FormatQuotaWithUnit(beforeQuota + tran.Quota),
 	})
 	common.ApiSuccessI18n(c, i18n.MsgUserTransferSuccess, nil)
 }
@@ -1796,9 +1795,9 @@ func ManageUser(c *gin.Context) {
 			}
 			common.ResetQuotaNotificationSendLocks(user.Id, service.BillingSourceWallet, 0)
 			recordManageAuditFor(c, user.Id, "user.quota_add", map[string]interface{}{
-				"quota":      logger.LogQuota(req.Value),
-				"from_quota": logger.LogQuota(beforeQuota),
-				"to_quota":   logger.LogQuota(beforeQuota + req.Value),
+				"quota":      operation_setting.FormatQuotaWithUnit(req.Value),
+				"from_quota": operation_setting.FormatQuotaWithUnit(beforeQuota),
+				"to_quota":   operation_setting.FormatQuotaWithUnit(beforeQuota + req.Value),
 			})
 		case "subtract":
 			if req.Value <= 0 {
@@ -1810,9 +1809,9 @@ func ManageUser(c *gin.Context) {
 				return
 			}
 			recordManageAuditFor(c, user.Id, "user.quota_subtract", map[string]interface{}{
-				"quota":      logger.LogQuota(req.Value),
-				"from_quota": logger.LogQuota(beforeQuota),
-				"to_quota":   logger.LogQuota(beforeQuota - req.Value),
+				"quota":      operation_setting.FormatQuotaWithUnit(req.Value),
+				"from_quota": operation_setting.FormatQuotaWithUnit(beforeQuota),
+				"to_quota":   operation_setting.FormatQuotaWithUnit(beforeQuota - req.Value),
 			})
 		case "override":
 			oldQuota := beforeQuota
@@ -1824,8 +1823,8 @@ func ManageUser(c *gin.Context) {
 				common.ResetQuotaNotificationSendLocks(user.Id, service.BillingSourceWallet, 0)
 			}
 			recordManageAuditFor(c, user.Id, "user.quota_override", map[string]interface{}{
-				"from": logger.LogQuota(oldQuota),
-				"to":   logger.LogQuota(req.Value),
+				"from": operation_setting.FormatQuotaWithUnit(oldQuota),
+				"to":   operation_setting.FormatQuotaWithUnit(req.Value),
 			})
 		default:
 			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -2139,7 +2138,7 @@ func TopUp(c *gin.Context) {
 	}
 	recordUserSecurityAudit(c, id, "redemption.use", map[string]interface{}{
 		"purchase_mode": req.PurchaseMode,
-		"quota":         logger.LogQuota(result.Quota),
+		"quota":         operation_setting.FormatQuotaWithUnit(result.Quota),
 	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

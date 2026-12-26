@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
-	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -30,7 +29,7 @@ func rollCheckinRewardForRequest(c *gin.Context, userId int, isMakeup bool) int 
 
 // finishCheckinResponse 签到/补签共用的响应收尾：系统日志、还款信息、放贷人入账日志
 func finishCheckinResponse(c *gin.Context, userId int, checkin *model.Checkin, loanRepay *model.LoanRepayInfo, lenderCredits []model.LenderCredit, action string) {
-	model.RecordLog(userId, model.LogTypeSystem, fmt.Sprintf("%s，获得额度 %s", action, logger.LogQuota(checkin.QuotaAwarded)))
+	model.RecordLog(userId, model.LogTypeSystem, fmt.Sprintf("%s，获得额度 %s", action, operation_setting.FormatQuotaWithUnit(checkin.QuotaAwarded)))
 	recordAuditEvent(c, model.AuditEvent{
 		Category:     model.AuditCategoryFinance,
 		Action:       "user.checkin",
@@ -41,7 +40,7 @@ func finishCheckinResponse(c *gin.Context, userId int, checkin *model.Checkin, l
 		Details: model.EncodeAuditDetails(map[string]interface{}{
 			"action":        action,
 			"checkin_date":  checkin.CheckinDate,
-			"quota_awarded": logger.LogQuota(checkin.QuotaAwarded),
+			"quota_awarded": operation_setting.FormatQuotaWithUnit(checkin.QuotaAwarded),
 		}),
 	})
 	data := gin.H{
@@ -52,16 +51,16 @@ func finishCheckinResponse(c *gin.Context, userId int, checkin *model.Checkin, l
 	if loanRepay != nil {
 		data["loan_repay"] = loanRepay
 		recordUserSecurityAudit(c, userId, "loan.checkin_repay", map[string]interface{}{
-			"amount":         logger.LogQuota(int(loanRepay.Amount)),
-			"interest_part":  logger.LogQuota(int(loanRepay.InterestPart)),
-			"principal_part": logger.LogQuota(int(loanRepay.PrincipalPart)),
-			"debt_after":     logger.LogQuota(int(loanRepay.DebtAfter)),
+			"amount":         operation_setting.FormatQuotaWithUnit(int(loanRepay.Amount)),
+			"interest_part":  operation_setting.FormatQuotaWithUnit(int(loanRepay.InterestPart)),
+			"principal_part": operation_setting.FormatQuotaWithUnit(int(loanRepay.PrincipalPart)),
+			"debt_after":     operation_setting.FormatQuotaWithUnit(int(loanRepay.DebtAfter)),
 		})
 	}
 	// 签到自动还款触发的放贷收益入账计入充值日志；此处 IP/User-Agent 为签到者
 	// （借款人）的请求上下文，即触发本次入账的请求方
 	for _, credit := range lenderCredits {
-		model.RecordTopupLog(credit.UserId, fmt.Sprintf("词元贷放贷收益入账，额度: %v（借款人还款）", logger.LogQuota(int(credit.Amount))), c.ClientIP(), "loan", "loan", c.GetHeader("User-Agent"))
+		model.RecordTopupLog(credit.UserId, fmt.Sprintf("词元贷放贷收益入账，额度: %v（借款人还款）", operation_setting.FormatQuotaWithUnit(int(credit.Amount))), c.ClientIP(), "loan", "loan", c.GetHeader("User-Agent"))
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

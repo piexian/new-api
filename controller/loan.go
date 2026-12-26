@@ -10,7 +10,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
-	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -300,7 +299,7 @@ func BorrowLoan(c *gin.Context) {
 	// 用户自助操作审计：归属用户本人，无 admin_info（同 recordUserSecurityAudit 语义）
 	recordUserSecurityAudit(c, userId, "loan.borrow", map[string]interface{}{
 		"amount_usd": amountUsd,
-		"debt_after": logger.LogQuota(int(acc.DebtQuota)),
+		"debt_after": operation_setting.FormatQuotaWithUnit(int(acc.DebtQuota)),
 	})
 	// 撮合审计：非 platform 部分即市场撮合命中（含 pool/order/ai），仅命中时记录，
 	// 纯平台兜底借款不产生噪音
@@ -324,7 +323,7 @@ func BorrowLoan(c *gin.Context) {
 	for i := range fundings {
 		borrowedQuota += fundings[i].Amount
 	}
-	model.RecordTopupLog(userId, fmt.Sprintf("词元贷借款入账，额度: %v", logger.LogQuota(int(borrowedQuota))), c.ClientIP(), "loan", "loan", c.GetHeader("User-Agent"))
+	model.RecordTopupLog(userId, fmt.Sprintf("词元贷借款入账，额度: %v", operation_setting.FormatQuotaWithUnit(int(borrowedQuota))), c.ClientIP(), "loan", "loan", c.GetHeader("User-Agent"))
 	data := buildLoanStatusData(operation_setting.GetLoanSetting(), acc, userId, time.Now())
 	// 本次放款明细透出（含秒结清惩罚条款）：借款人借款后第一时间知晓哪些资金
 	// 带"窗口期内手动全额提前结清收取惩罚"条款，并提示签到自动还款不触发该惩罚
@@ -365,17 +364,17 @@ func RepayLoan(c *gin.Context) {
 		return
 	}
 	recordUserSecurityAudit(c, userId, "loan.repay", map[string]interface{}{
-		"amount":         logger.LogQuota(int(info.Amount)),
-		"interest_part":  logger.LogQuota(int(info.InterestPart)),
-		"principal_part": logger.LogQuota(int(info.PrincipalPart)),
-		"fee_part":       logger.LogQuota(int(info.FeePart)),
-		"penalty_part":   logger.LogQuota(int(info.PenaltyPart)),
-		"debt_after":     logger.LogQuota(int(info.DebtAfter)),
+		"amount":         operation_setting.FormatQuotaWithUnit(int(info.Amount)),
+		"interest_part":  operation_setting.FormatQuotaWithUnit(int(info.InterestPart)),
+		"principal_part": operation_setting.FormatQuotaWithUnit(int(info.PrincipalPart)),
+		"fee_part":       operation_setting.FormatQuotaWithUnit(int(info.FeePart)),
+		"penalty_part":   operation_setting.FormatQuotaWithUnit(int(info.PenaltyPart)),
+		"debt_after":     operation_setting.FormatQuotaWithUnit(int(info.DebtAfter)),
 	})
 	// 放贷收益入账计入充值日志；此处 IP/User-Agent 为还款方（借款人）的请求上下文，
 	// 即触发本次放贷人入账的请求方
 	for _, credit := range credits {
-		model.RecordTopupLog(credit.UserId, fmt.Sprintf("词元贷放贷收益入账，额度: %v（借款人还款）", logger.LogQuota(int(credit.Amount))), c.ClientIP(), "loan", "loan", c.GetHeader("User-Agent"))
+		model.RecordTopupLog(credit.UserId, fmt.Sprintf("词元贷放贷收益入账，额度: %v（借款人还款）", operation_setting.FormatQuotaWithUnit(int(credit.Amount))), c.ClientIP(), "loan", "loan", c.GetHeader("User-Agent"))
 	}
 	data := buildLoanStatusData(operation_setting.GetLoanSetting(), acc, userId, time.Now())
 	data["repay"] = info

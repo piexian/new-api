@@ -8,8 +8,8 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
-	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/bytedance/gopkg/util/gopool"
 )
@@ -75,7 +75,7 @@ func NotifyTopUpCompleted(event model.TopUpCompletedEvent) {
 	queueTransactionalEmail(event.UserId, EmailTemplateEventTopUpSucceeded, map[string]string{
 		"user_id":          fmt.Sprintf("%d", event.UserId),
 		"order_no":         event.OrderNo,
-		"quota_added":      logger.FormatQuota(int(event.QuotaAdded)),
+		"quota_added":      operation_setting.FormatQuota(int(event.QuotaAdded)),
 		"payment_amount":   fmt.Sprintf("%.2f", event.PaymentAmount),
 		"payment_method":   event.PaymentMethod,
 		"payment_provider": event.PaymentProvider,
@@ -96,7 +96,7 @@ func NotifySubscriptionCompleted(event model.SubscriptionCompletedEvent) {
 		"subscription_id":     fmt.Sprintf("%d", event.SubscriptionId),
 		"plan_id":             fmt.Sprintf("%d", event.PlanId),
 		"subscription_name":   event.PlanTitle,
-		"amount_total":        logger.FormatQuota(int(event.AmountTotal)),
+		"amount_total":        operation_setting.FormatQuota(int(event.AmountTotal)),
 		"start_at":            formatEmailTimestamp(event.StartTime),
 		"end_at":              formatEmailTimestamp(event.EndTime),
 		"next_reset_at":       nextResetAt,

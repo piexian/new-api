@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
-	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"gorm.io/gorm"
 )
@@ -392,7 +392,7 @@ func RedeemWithPurchaseMode(key string, userId int, purchaseMode string) (result
 		common.ResetQuotaNotificationSendLocks(userId, "wallet", 0)
 		syncCreditUserQuotaCache(userId, result.Quota, "redemption")
 	}
-	RecordLog(userId, LogTypeTopup, fmt.Sprintf("通过兑换码充值 %s，兑换码ID %d", logger.LogQuota(redemption.Quota), redemption.Id))
+	RecordLog(userId, LogTypeTopup, fmt.Sprintf("通过兑换码充值 %s，兑换码ID %d", operation_setting.FormatQuotaWithUnit(redemption.Quota), redemption.Id))
 	return result, nil
 }
 

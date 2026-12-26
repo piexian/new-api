@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
-	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/stretchr/testify/require"
@@ -40,7 +39,7 @@ func TestLoanBorrowWritesTopupLog(t *testing.T) {
 	var log model.Log
 	require.NoError(t, db.Where("user_id = ? AND type = ?", user.Id, model.LogTypeTopup).Order("id DESC").First(&log).Error)
 	require.Contains(t, log.Content, "词元贷借款入账")
-	require.Contains(t, log.Content, logger.LogQuota(500000))
+	require.Contains(t, log.Content, operation_setting.FormatQuotaWithUnit(500000))
 	require.Equal(t, "loan-test-agent/1.0", log.UserAgent, "充值日志必须记录请求 User-Agent")
 	require.Equal(t, ctx.ClientIP(), log.Ip, "充值日志必须记录请求 IP")
 	var other map[string]interface{}
@@ -112,7 +111,7 @@ func TestLoanRepayWritesLenderTopupLog(t *testing.T) {
 	require.NoError(t, db.Where("user_id = ? AND type = ?", lender.Id, model.LogTypeTopup).Order("id DESC").First(&log).Error)
 	require.Contains(t, log.Content, "词元贷放贷收益入账")
 	require.Contains(t, log.Content, "（借款人还款）")
-	require.Contains(t, log.Content, logger.LogQuota(10000))
+	require.Contains(t, log.Content, operation_setting.FormatQuotaWithUnit(10000))
 	// 日志记录的是触发入账的还款请求（借款人上下文）
 	require.Equal(t, "borrower-agent/1.0", log.UserAgent)
 	require.Equal(t, ctx.ClientIP(), log.Ip)

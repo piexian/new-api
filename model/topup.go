@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/QuantumNous/new-api/common"
-	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
@@ -246,7 +246,7 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 	}
 	syncCreditUserQuotaCache(topUp.UserId, quota, "stripe topup")
 
-	RecordTopupLog(topUp.UserId, fmt.Sprintf("使用在线充值成功，充值金额: %v，支付金额：%d", logger.FormatQuota(int(quota)), topUp.Amount), callerIp, topUp.PaymentMethod, PaymentMethodStripe, "") // 服务端支付回调无请求上下文，User-Agent 留空
+	RecordTopupLog(topUp.UserId, fmt.Sprintf("使用在线充值成功，充值金额: %v，支付金额：%d", operation_setting.FormatQuota(int(quota)), topUp.Amount), callerIp, topUp.PaymentMethod, PaymentMethodStripe, "") // 服务端支付回调无请求上下文，User-Agent 留空
 	emitTopUpCompleted(TopUpCompletedEvent{
 		UserId:          topUp.UserId,
 		OrderNo:         topUp.TradeNo,
@@ -505,7 +505,7 @@ func ManualCompleteTopUp(tradeNo string, callerIp string, userAgent string) erro
 
 	// 事务外记录日志，避免阻塞；补单由管理员请求触发，User-Agent 一并记录（需求 A）
 	syncCreditUserQuotaCache(userId, quotaToAdd, "manual topup")
-	RecordTopupLog(userId, fmt.Sprintf("管理员补单成功，充值金额: %v，支付金额：%f", logger.FormatQuota(quotaToAdd), payMoney), callerIp, paymentMethod, "admin", userAgent)
+	RecordTopupLog(userId, fmt.Sprintf("管理员补单成功，充值金额: %v，支付金额：%f", operation_setting.FormatQuota(quotaToAdd), payMoney), callerIp, paymentMethod, "admin", userAgent)
 	if completedEvent != nil {
 		emitTopUpCompleted(*completedEvent)
 	}
@@ -664,7 +664,7 @@ func RechargeWaffo(tradeNo string, callerIp string) (err error) {
 	syncCreditUserQuotaCache(topUp.UserId, quotaToAdd, "waffo topup")
 
 	if quotaToAdd > 0 {
-		RecordTopupLog(topUp.UserId, fmt.Sprintf("Waffo充值成功，充值额度: %v，支付金额: %.2f", logger.FormatQuota(quotaToAdd), topUp.Money), callerIp, topUp.PaymentMethod, PaymentMethodWaffo, "") // 服务端支付回调无请求上下文，User-Agent 留空
+		RecordTopupLog(topUp.UserId, fmt.Sprintf("Waffo充值成功，充值额度: %v，支付金额: %.2f", operation_setting.FormatQuota(quotaToAdd), topUp.Money), callerIp, topUp.PaymentMethod, PaymentMethodWaffo, "") // 服务端支付回调无请求上下文，User-Agent 留空
 		emitTopUpCompleted(TopUpCompletedEvent{
 			UserId:          topUp.UserId,
 			OrderNo:         topUp.TradeNo,
@@ -741,7 +741,7 @@ func RechargeWaffoPancake(tradeNo string, callerIp string) (err error) {
 	syncCreditUserQuotaCache(topUp.UserId, quotaToAdd, "waffo pancake topup")
 
 	if quotaToAdd > 0 {
-		RecordTopupLog(topUp.UserId, fmt.Sprintf("Waffo Pancake充值成功，充值额度: %v，支付金额: %.2f", logger.FormatQuota(quotaToAdd), topUp.Money), callerIp, topUp.PaymentMethod, PaymentMethodWaffoPancake, "") // 服务端支付回调无请求上下文，User-Agent 留空
+		RecordTopupLog(topUp.UserId, fmt.Sprintf("Waffo Pancake充值成功，充值额度: %v，支付金额: %.2f", operation_setting.FormatQuota(quotaToAdd), topUp.Money), callerIp, topUp.PaymentMethod, PaymentMethodWaffoPancake, "") // 服务端支付回调无请求上下文，User-Agent 留空
 		emitTopUpCompleted(TopUpCompletedEvent{
 			UserId:          topUp.UserId,
 			OrderNo:         topUp.TradeNo,

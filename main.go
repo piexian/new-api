@@ -343,7 +343,7 @@ func InitResources() error {
 	// 加载环境变量
 	common.InitEnv()
 
-	logger.SetupLogger()
+	logger.SetupLogger(*common.LogDir, common.DebugEnabled)
 
 	// Initialize model settings
 	ratio_setting.InitRatioSettings()

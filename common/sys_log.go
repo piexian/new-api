@@ -3,36 +3,32 @@ package common
 import (
 	"fmt"
 	"os"
-	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
-)
 
-// LogWriterMu protects concurrent access to gin.DefaultWriter/gin.DefaultErrorWriter
-// during log file rotation. Acquire RLock when reading/writing through the writers,
-// acquire Lock when swapping writers and closing old files.
-var LogWriterMu sync.RWMutex
+	"github.com/QuantumNous/new-api/logger"
+)
 
 func SysLog(s string) {
 	t := time.Now()
-	LogWriterMu.RLock()
+	logger.WriterMu.RLock()
 	_, _ = fmt.Fprintf(gin.DefaultWriter, "[SYS] %v | %s \n", t.Format("2006/01/02 - 15:04:05"), s)
-	LogWriterMu.RUnlock()
+	logger.WriterMu.RUnlock()
 }
 
 func SysError(s string) {
 	t := time.Now()
-	LogWriterMu.RLock()
+	logger.WriterMu.RLock()
 	_, _ = fmt.Fprintf(gin.DefaultErrorWriter, "[SYS] %v | %s \n", t.Format("2006/01/02 - 15:04:05"), s)
-	LogWriterMu.RUnlock()
+	logger.WriterMu.RUnlock()
 }
 
 func FatalLog(v ...any) {
 	t := time.Now()
-	LogWriterMu.RLock()
+	logger.WriterMu.RLock()
 	_, _ = fmt.Fprintf(gin.DefaultErrorWriter, "[FATAL] %v | %v \n", t.Format("2006/01/02 - 15:04:05"), v)
-	LogWriterMu.RUnlock()
+	logger.WriterMu.RUnlock()
 	os.Exit(1)
 }
 
@@ -43,8 +39,8 @@ func LogStartupSuccess(startTime time.Time, port string) {
 	// Get network IPs
 	networkIps := GetNetworkIps()
 
-	LogWriterMu.RLock()
-	defer LogWriterMu.RUnlock()
+	logger.WriterMu.RLock()
+	defer logger.WriterMu.RUnlock()
 
 	if SessionCookieSecure == false {
 		// log warning if session cookie is not secure

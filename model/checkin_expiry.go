@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/QuantumNous/new-api/common"
-	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"gorm.io/gorm"
 )
@@ -186,7 +185,7 @@ func SettleCheckinDate(date string, mode string, limit int) (int, int64, error) 
 			_ = InvalidateUserCache(row.UserId)
 			RecordLog(row.UserId, LogTypeSystem, fmt.Sprintf(
 				"签到额度当日有效：%s 入账 %s，已消耗后回收 %s",
-				date, logger.LogQuota(row.NetCredited), logger.LogQuota(int(reclaimed))))
+				date, operation_setting.FormatQuotaWithUnit(row.NetCredited), operation_setting.FormatQuotaWithUnit(int(reclaimed))))
 		}
 	}
 	return settled, reclaimedTotal, nil

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -70,14 +71,14 @@ func TestRelayErrorHandlerTruncatesInvalidJSONBodyInLog(t *testing.T) {
 	body := strings.Repeat("b", common.LocalLogContentLimit+256)
 	var logBuffer bytes.Buffer
 
-	common.LogWriterMu.Lock()
+	logger.WriterMu.Lock()
 	oldWriter := gin.DefaultErrorWriter
 	gin.DefaultErrorWriter = &logBuffer
-	common.LogWriterMu.Unlock()
+	logger.WriterMu.Unlock()
 	t.Cleanup(func() {
-		common.LogWriterMu.Lock()
+		logger.WriterMu.Lock()
 		gin.DefaultErrorWriter = oldWriter
-		common.LogWriterMu.Unlock()
+		logger.WriterMu.Unlock()
 	})
 
 	resp := &http.Response{
@@ -128,14 +129,14 @@ func TestRelayErrorHandlerKeepsInvalidJSONBodyInDebugLog(t *testing.T) {
 	body := strings.Repeat("e", common.LocalLogContentLimit+256)
 	var logBuffer bytes.Buffer
 
-	common.LogWriterMu.Lock()
+	logger.WriterMu.Lock()
 	oldWriter := gin.DefaultErrorWriter
 	gin.DefaultErrorWriter = &logBuffer
-	common.LogWriterMu.Unlock()
+	logger.WriterMu.Unlock()
 	t.Cleanup(func() {
-		common.LogWriterMu.Lock()
+		logger.WriterMu.Lock()
 		gin.DefaultErrorWriter = oldWriter
-		common.LogWriterMu.Unlock()
+		logger.WriterMu.Unlock()
 	})
 
 	resp := &http.Response{

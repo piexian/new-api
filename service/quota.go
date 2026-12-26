@@ -15,6 +15,7 @@ import (
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	dto "github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/types"
 
@@ -140,11 +141,11 @@ func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usag
 	noteQuotaClamp(relayInfo, clamp)
 
 	if userQuota < quota {
-		return fmt.Errorf("user quota is not enough, user quota: %s, need quota: %s", logger.FormatQuota(userQuota), logger.FormatQuota(quota))
+		return fmt.Errorf("user quota is not enough, user quota: %s, need quota: %s", operation_setting.FormatQuota(userQuota), operation_setting.FormatQuota(quota))
 	}
 
 	if !token.UnlimitedQuota && token.RemainQuota < quota {
-		return fmt.Errorf("token quota is not enough, token remain quota: %s, need quota: %s", logger.FormatQuota(token.RemainQuota), logger.FormatQuota(quota))
+		return fmt.Errorf("token quota is not enough, token remain quota: %s, need quota: %s", operation_setting.FormatQuota(token.RemainQuota), operation_setting.FormatQuota(quota))
 	}
 
 	err = PostConsumeQuota(relayInfo, quota, 0, false)
@@ -403,7 +404,7 @@ func PreConsumeTokenQuota(relayInfo *relaycommon.RelayInfo, quota int) error {
 		return err
 	}
 	if !relayInfo.TokenUnlimited && token.RemainQuota < quota {
-		return fmt.Errorf("token quota is not enough, token remain quota: %s, need quota: %s", logger.FormatQuota(token.RemainQuota), logger.FormatQuota(quota))
+		return fmt.Errorf("token quota is not enough, token remain quota: %s, need quota: %s", operation_setting.FormatQuota(token.RemainQuota), operation_setting.FormatQuota(quota))
 	}
 	err = model.DecreaseTokenQuota(relayInfo.TokenId, relayInfo.TokenKey, quota)
 	if err != nil {
@@ -572,14 +573,14 @@ func checkAndSendQuotaNotify(relayInfo *relaycommon.RelayInfo, quota int, preCon
 			if notifyType == dto.NotifyTypeBark {
 				// Bark推送使用简短文本，不支持HTML
 				content = "{{value}}，剩余额度：{{value}}，请及时充值"
-				values = []interface{}{prompt, logger.FormatQuota(int(remaining))}
+				values = []interface{}{prompt, operation_setting.FormatQuota(int(remaining))}
 			} else if notifyType == dto.NotifyTypeGotify {
 				content = "{{value}}，当前剩余额度为 {{value}}，请及时充值。"
-				values = []interface{}{prompt, logger.FormatQuota(int(remaining))}
+				values = []interface{}{prompt, operation_setting.FormatQuota(int(remaining))}
 			} else {
 				// 默认内容格式，适用于Email和Webhook（支持HTML）
 				content = "{{value}}，当前剩余额度为 {{value}}，为了不影响您的使用，请及时充值。<br/>充值链接：<a href='{{value}}'>{{value}}</a>"
-				values = []interface{}{prompt, logger.FormatQuota(int(remaining)), topUpLink, topUpLink}
+				values = []interface{}{prompt, operation_setting.FormatQuota(int(remaining)), topUpLink, topUpLink}
 			}
 
 			notification := dto.NewNotify(dto.NotifyTypeQuotaExceed, prompt, content, values).WithEmailTemplate(
@@ -587,8 +588,8 @@ func checkAndSendQuotaNotify(relayInfo *relaycommon.RelayInfo, quota int, preCon
 				userSetting.Language,
 				map[string]string{
 					"user_id":         fmt.Sprintf("%d", relayInfo.UserId),
-					"current_balance": logger.FormatQuota(int(remaining)),
-					"threshold":       logger.FormatQuota(threshold),
+					"current_balance": operation_setting.FormatQuota(int(remaining)),
+					"threshold":       operation_setting.FormatQuota(threshold),
 					"recharge_url":    topUpLink,
 					"quota_status":    quotaNotificationStatusText(userSetting.Language, level),
 				},
@@ -651,13 +652,13 @@ func checkAndSendSubscriptionQuotaNotify(relayInfo *relaycommon.RelayInfo) {
 
 		if notifyType == dto.NotifyTypeBark {
 			content = "{{value}}，剩余额度：{{value}}，请及时充值"
-			values = []interface{}{prompt, logger.FormatQuota(int(remaining))}
+			values = []interface{}{prompt, operation_setting.FormatQuota(int(remaining))}
 		} else if notifyType == dto.NotifyTypeGotify {
 			content = "{{value}}，当前剩余额度为 {{value}}，请及时充值。"
-			values = []interface{}{prompt, logger.FormatQuota(int(remaining))}
+			values = []interface{}{prompt, operation_setting.FormatQuota(int(remaining))}
 		} else {
 			content = "{{value}}，当前剩余额度为 {{value}}，为了不影响您的使用，请及时充值。<br/>充值链接：<a href='{{value}}'>{{value}}</a>"
-			values = []interface{}{prompt, logger.FormatQuota(int(remaining)), topUpLink, topUpLink}
+			values = []interface{}{prompt, operation_setting.FormatQuota(int(remaining)), topUpLink, topUpLink}
 		}
 
 		event := EmailTemplateEventSubscriptionBalanceLow
@@ -665,8 +666,8 @@ func checkAndSendSubscriptionQuotaNotify(relayInfo *relaycommon.RelayInfo) {
 			"user_id":           fmt.Sprintf("%d", relayInfo.UserId),
 			"subscription_id":   fmt.Sprintf("%d", relayInfo.SubscriptionId),
 			"subscription_name": relayInfo.SubscriptionPlanTitle,
-			"current_balance":   logger.FormatQuota(int(remaining)),
-			"threshold":         logger.FormatQuota(threshold),
+			"current_balance":   operation_setting.FormatQuota(int(remaining)),
+			"threshold":         operation_setting.FormatQuota(threshold),
 			"recharge_url":      topUpLink,
 			"quota_status":      quotaNotificationStatusText(userSetting.Language, level),
 		}

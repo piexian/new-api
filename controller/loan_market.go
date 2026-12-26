@@ -8,8 +8,8 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
-	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 )
 
@@ -136,7 +136,7 @@ func CloseLoanMarketOffer(c *gin.Context) {
 	})
 	// 关闭退回的闲置额度计入充值日志（无闲置额度时不产生资金移动，不记日志）
 	if refunded > 0 {
-		model.RecordTopupLog(userId, fmt.Sprintf("词元贷放贷资金退回，额度: %v", logger.LogQuota(int(refunded))), c.ClientIP(), "loan", "loan", c.GetHeader("User-Agent"))
+		model.RecordTopupLog(userId, fmt.Sprintf("词元贷放贷资金退回，额度: %v", operation_setting.FormatQuotaWithUnit(int(refunded))), c.ClientIP(), "loan", "loan", c.GetHeader("User-Agent"))
 	}
 	common.ApiSuccess(c, nil)
 }
@@ -155,10 +155,10 @@ func WithdrawLoanMarketOffer(c *gin.Context) {
 	}
 	recordUserSecurityAudit(c, userId, "loan.offer_withdraw", map[string]interface{}{
 		"offer_id": offerId,
-		"refunded": logger.LogQuota(int(refunded)),
+		"refunded": operation_setting.FormatQuotaWithUnit(int(refunded)),
 	})
 	// 撤回的闲置额度计入充值日志（成功撤回时 refunded 恒 > 0）
-	model.RecordTopupLog(userId, fmt.Sprintf("词元贷放贷资金退回，额度: %v", logger.LogQuota(int(refunded))), c.ClientIP(), "loan", "loan", c.GetHeader("User-Agent"))
+	model.RecordTopupLog(userId, fmt.Sprintf("词元贷放贷资金退回，额度: %v", operation_setting.FormatQuotaWithUnit(int(refunded))), c.ClientIP(), "loan", "loan", c.GetHeader("User-Agent"))
 	common.ApiSuccess(c, gin.H{"refunded": refunded})
 }
 

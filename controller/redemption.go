@@ -8,7 +8,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
-	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
@@ -163,7 +162,7 @@ func AddRedemption(c *gin.Context) {
 		"type":            redemption.Type,
 		"count":           redemption.Count,
 		"max_redemptions": redemption.MaxRedemptions,
-		"quota":           logger.LogQuota(redemption.Quota),
+		"quota":           operation_setting.FormatQuotaWithUnit(redemption.Quota),
 	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
