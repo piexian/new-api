@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"os"
+
 	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/proto"
 	"github.com/QuantumNous/new-api/common"
+	runtimelog "github.com/QuantumNous/new-api/logger"
 	sqlitedriver "github.com/glebarez/go-sqlite"
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -25,7 +26,7 @@ const (
 func newGormConfig(prepareStmt bool) *gorm.Config {
 	return &gorm.Config{
 		PrepareStmt: prepareStmt,
-		Logger:      newGormLogger(os.Stdout),
+		Logger:      newGormLogger(runtimelog.NewEventWriter(runtimelog.Warn, "database")),
 	}
 }
 

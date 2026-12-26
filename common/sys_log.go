@@ -2,64 +2,31 @@ package common
 
 import (
 	"fmt"
-	"os"
+	"strings"
 	"time"
-
-	"github.com/gin-gonic/gin"
 
 	"github.com/QuantumNous/new-api/logger"
 )
 
-func SysLog(s string) {
-	t := time.Now()
-	logger.WriterMu.RLock()
-	_, _ = fmt.Fprintf(gin.DefaultWriter, "[SYS] %v | %s \n", t.Format("2006/01/02 - 15:04:05"), s)
-	logger.WriterMu.RUnlock()
-}
+// SysLog is kept as a compatibility alias for the unified runtime logger.
+func SysLog(s string) { logger.LogInfo(nil, s) }
 
-func SysError(s string) {
-	t := time.Now()
-	logger.WriterMu.RLock()
-	_, _ = fmt.Fprintf(gin.DefaultErrorWriter, "[SYS] %v | %s \n", t.Format("2006/01/02 - 15:04:05"), s)
-	logger.WriterMu.RUnlock()
-}
+// SysError is kept as a compatibility alias for the unified runtime logger.
+func SysError(s string) { logger.LogError(nil, s) }
 
-func FatalLog(v ...any) {
-	t := time.Now()
-	logger.WriterMu.RLock()
-	_, _ = fmt.Fprintf(gin.DefaultErrorWriter, "[FATAL] %v | %v \n", t.Format("2006/01/02 - 15:04:05"), v)
-	logger.WriterMu.RUnlock()
-	os.Exit(1)
-}
+// FatalLog is kept as a compatibility alias for the unified runtime logger.
+func FatalLog(v ...any) { logger.LogFatal(v...) }
 
 func LogStartupSuccess(startTime time.Time, port string) {
-	duration := time.Since(startTime)
-	durationMs := duration.Milliseconds()
-
-	// Get network IPs
-	networkIps := GetNetworkIps()
-
-	logger.WriterMu.RLock()
-	defer logger.WriterMu.RUnlock()
-
-	if SessionCookieSecure == false {
-		// log warning if session cookie is not secure
-		fmt.Fprintf(gin.DefaultWriter, "\n")
-		fmt.Fprintf(gin.DefaultWriter, "  \033[33mWarning: Session cookie is not secure. Please set SESSION_COOKIE_SECURE=true in production.\033[0m\n")
-		fmt.Fprintf(gin.DefaultWriter, "\n")
+	lines := []string{fmt.Sprintf("%s %s ready in %d ms", SystemName, Version, time.Since(startTime).Milliseconds())}
+	if !SessionCookieSecure {
+		lines = append(lines, "Warning: SESSION_COOKIE_SECURE is not enabled")
 	}
-
-	fmt.Fprintf(gin.DefaultWriter, "\n")
-	fmt.Fprintf(gin.DefaultWriter, "  \033[32m%s %s\033[0m  ready in %d ms\n", SystemName, Version, durationMs)
-	fmt.Fprintf(gin.DefaultWriter, "\n")
-
 	if !IsRunningInContainer() {
-		fmt.Fprintf(gin.DefaultWriter, "  ➜  \033[1mLocal:\033[0m   http://localhost:%s/\n", port)
+		lines = append(lines, "Local: http://localhost:"+port)
 	}
-
-	for _, ip := range networkIps {
-		fmt.Fprintf(gin.DefaultWriter, "  ➜  \033[1mNetwork:\033[0m http://%s:%s/\n", ip, port)
+	for _, ip := range GetNetworkIps() {
+		lines = append(lines, "Network: http://"+ip+":"+port)
 	}
-
-	fmt.Fprintf(gin.DefaultWriter, "\n")
+	logger.LogInfo(nil, strings.Join(lines, "; "))
 }

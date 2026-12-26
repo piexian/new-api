@@ -1,8 +1,6 @@
 package common
 
 import (
-	"github.com/QuantumNous/new-api/logger"
-
 	"crypto/tls"
 	//"os"
 	//"strconv"
@@ -347,7 +345,7 @@ var GeminiSafetySetting string
 var CohereSafetySetting string
 
 const (
-	RequestIdKey         = logger.RequestIDKey
+	RequestIdKey         = "X-Oneapi-Request-Id"
 	UpstreamRequestIdKey = "X-Upstream-Request-Id"
 	CloudflareRayHeader  = "CF-Ray"
 )

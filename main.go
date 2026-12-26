@@ -26,6 +26,7 @@ import (
 	"github.com/QuantumNous/new-api/oauth"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	"github.com/QuantumNous/new-api/relay"
+	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/QuantumNous/new-api/router"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
@@ -71,6 +72,8 @@ func main() {
 	}
 
 	defer func() {
+		_ = logger.StopEventSink(context.Background())
+		_ = model.CloseRuntimeLogStore()
 		err := model.CloseDB()
 		if err != nil {
 			common.FatalLog("failed to close database: " + err.Error())
@@ -344,6 +347,13 @@ func InitResources() error {
 	common.InitEnv()
 
 	logger.SetupLogger(*common.LogDir, common.DebugEnabled)
+	kitutil.SetLogging(
+		func(message string) { logger.LogInfo(nil, "[relaykit] "+message) },
+		func(message string) { logger.LogError(nil, "[relaykit] "+message) },
+	)
+	kitutil.SetSystemErrorLogging(func(message string) {
+		logger.LogError(nil, "[relaykit] "+message)
+	})
 
 	// Initialize model settings
 	ratio_setting.InitRatioSettings()
@@ -387,6 +397,19 @@ func InitResources() error {
 	err = model.InitAuditDB()
 	if err != nil {
 		return err
+	}
+
+	// Runtime logs use an independent optional database and fall back to files on startup failure.
+	if mode := logger.RuntimeLogStorageMode(); mode != "file" {
+		store, runtimeErr := model.InitRuntimeLogStore(context.Background())
+		if runtimeErr != nil {
+			logger.LogError(nil, "failed to initialize runtime log database: "+runtimeErr.Error())
+		} else if store != nil {
+			logger.StartEventSink(store, 10000)
+			if mode == "database" {
+				logger.SetFileEnabled(false)
+			}
+		}
 	}
 
 	// Initialize Redis

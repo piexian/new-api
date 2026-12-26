@@ -1,12 +1,14 @@
 package middleware
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/logger"
 	"github.com/gin-gonic/gin"
 )
 
@@ -92,9 +94,47 @@ func formatAccessLog(param gin.LogFormatterParams, mode string, slowThreshold ti
 	)
 }
 
+func recordAccessLog(param gin.LogFormatterParams, mode string) {
+	if param.Keys != nil {
+		if skip, _ := param.Keys[SkipAccessLogKey].(bool); skip {
+			return
+		}
+	}
+	path := strings.SplitN(param.Path, "?", 2)[0]
+	category := "web"
+	if param.Keys != nil {
+		if tag, ok := param.Keys[RouteTagKey].(string); ok && tag != "" {
+			category = tag
+		}
+	}
+	level := logger.Info
+	if param.StatusCode >= 500 {
+		level = logger.Error
+	} else if param.StatusCode >= 400 || param.Latency >= defaultSlowAccessLogThreshold {
+		level = logger.Warn
+	}
+	ctx := context.Background()
+	if param.Request != nil {
+		ctx = param.Request.Context()
+	}
+	logger.Log(ctx, logger.Event{
+		Level:      level,
+		Category:   "access",
+		Method:     param.Method,
+		Path:       path,
+		StatusCode: param.StatusCode,
+		DurationMS: param.Latency.Milliseconds(),
+		Message:    fmt.Sprintf("%s %s status=%d duration_ms=%d category=%s", param.Method, path, param.StatusCode, param.Latency.Milliseconds(), category),
+	})
+}
+
 func SetUpLogger(server *gin.Engine) {
 	mode := currentAccessLogMode()
 	server.Use(gin.LoggerWithFormatter(func(param gin.LogFormatterParams) string {
-		return formatAccessLog(param, mode, defaultSlowAccessLogThreshold)
+		if formatAccessLog(param, mode, defaultSlowAccessLogThreshold) == "" {
+			return ""
+		}
+		recordAccessLog(param, mode)
+		return ""
 	}))
 }
