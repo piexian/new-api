@@ -4,11 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"runtime"
-	"sort"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -175,74 +172,37 @@ func ForceGC(c *gin.Context) {
 	})
 }
 
-// LogFileInfo 日志文件信息
-type LogFileInfo struct {
-	Name    string    `json:"name"`
-	Size    int64     `json:"size"`
-	ModTime time.Time `json:"mod_time"`
-}
-
 // LogFilesResponse 日志文件列表响应
 type LogFilesResponse struct {
-	LogDir     string        `json:"log_dir"`
-	Enabled    bool          `json:"enabled"`
-	FileCount  int           `json:"file_count"`
-	TotalSize  int64         `json:"total_size"`
-	OldestTime *time.Time    `json:"oldest_time,omitempty"`
-	NewestTime *time.Time    `json:"newest_time,omitempty"`
-	Files      []LogFileInfo `json:"files"`
-}
-
-// getLogFiles 读取日志目录中的日志文件列表
-func getLogFiles() ([]LogFileInfo, error) {
-	if *common.LogDir == "" {
-		return nil, nil
-	}
-	entries, err := os.ReadDir(*common.LogDir)
-	if err != nil {
-		return nil, err
-	}
-	var files []LogFileInfo
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if !strings.HasPrefix(name, "oneapi-") || !strings.HasSuffix(name, ".log") {
-			continue
-		}
-		info, err := entry.Info()
-		if err != nil {
-			continue
-		}
-		files = append(files, LogFileInfo{
-			Name:    name,
-			Size:    info.Size(),
-			ModTime: info.ModTime(),
-		})
-	}
-	// 按文件名降序排列（最新在前）
-	sort.Slice(files, func(i, j int) bool {
-		return files[i].Name > files[j].Name
-	})
-	return files, nil
+	LogDir      string            `json:"log_dir"`
+	Enabled     bool              `json:"enabled"`
+	FileCount   int               `json:"file_count"`
+	LegacyCount int               `json:"legacy_count"`
+	TotalSize   int64             `json:"total_size"`
+	OldestTime  *time.Time        `json:"oldest_time,omitempty"`
+	NewestTime  *time.Time        `json:"newest_time,omitempty"`
+	Files       []logger.FileInfo `json:"files"`
 }
 
 // GetLogFiles 获取日志文件列表
 func GetLogFiles(c *gin.Context) {
-	if *common.LogDir == "" {
+	if logger.Files() == nil {
 		common.ApiSuccess(c, LogFilesResponse{Enabled: false})
 		return
 	}
-	files, err := getLogFiles()
+	files, err := logger.Files().List()
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	var totalSize int64
+	var legacyCount int
 	var oldest, newest time.Time
 	for i, f := range files {
 		totalSize += f.Size
+		if f.Legacy {
+			legacyCount++
+		}
 		if i == 0 || f.ModTime.Before(oldest) {
 			oldest = f.ModTime
 		}
@@ -251,11 +211,12 @@ func GetLogFiles(c *gin.Context) {
 		}
 	}
 	resp := LogFilesResponse{
-		LogDir:    *common.LogDir,
-		Enabled:   true,
-		FileCount: len(files),
-		TotalSize: totalSize,
-		Files:     files,
+		LogDir:      *common.LogDir,
+		Enabled:     true,
+		FileCount:   len(files),
+		LegacyCount: legacyCount,
+		TotalSize:   totalSize,
+		Files:       files,
 	}
 	if len(files) > 0 {
 		resp.OldestTime = &oldest
@@ -277,59 +238,16 @@ func CleanupLogFiles(c *gin.Context) {
 		common.ApiErrorMsg(c, "invalid value, must be a positive integer")
 		return
 	}
-	if *common.LogDir == "" {
+	if logger.Files() == nil {
 		common.ApiErrorMsg(c, "log directory not configured")
 		return
 	}
 
-	files, err := getLogFiles()
+	deletedCount, freedBytes, failedFiles, err := logger.Files().Cleanup(mode, value)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-
-	activeLogPath := logger.GetCurrentLogPath()
-	var toDelete []LogFileInfo
-
-	switch mode {
-	case "by_count":
-		// files 已按名称降序（最新在前），保留前 value 个
-		for i, f := range files {
-			if i < value {
-				continue
-			}
-			fullPath := filepath.Join(*common.LogDir, f.Name)
-			if fullPath == activeLogPath {
-				continue
-			}
-			toDelete = append(toDelete, f)
-		}
-	case "by_days":
-		cutoff := time.Now().AddDate(0, 0, -value)
-		for _, f := range files {
-			if f.ModTime.Before(cutoff) {
-				fullPath := filepath.Join(*common.LogDir, f.Name)
-				if fullPath == activeLogPath {
-					continue
-				}
-				toDelete = append(toDelete, f)
-			}
-		}
-	}
-
-	var deletedCount int
-	var freedBytes int64
-	var failedFiles []string
-	for _, f := range toDelete {
-		fullPath := filepath.Join(*common.LogDir, f.Name)
-		if err := os.Remove(fullPath); err != nil {
-			failedFiles = append(failedFiles, f.Name)
-			continue
-		}
-		deletedCount++
-		freedBytes += f.Size
-	}
-
 	result := gin.H{
 		"deleted_count": deletedCount,
 		"freed_bytes":   freedBytes,
@@ -339,7 +257,7 @@ func CleanupLogFiles(c *gin.Context) {
 	if len(failedFiles) > 0 {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
-			"message": fmt.Sprintf("部分文件删除失败（%d/%d）", len(failedFiles), len(toDelete)),
+			"message": fmt.Sprintf("部分文件删除失败（%d/%d）", len(failedFiles), deletedCount+len(failedFiles)),
 			"data":    result,
 		})
 		return

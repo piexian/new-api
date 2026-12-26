@@ -4,74 +4,40 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log"
 	"os"
-	"path/filepath"
 	"sync"
-	"time"
 
-	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/gin-gonic/gin"
 )
 
-const maxLogCount = 1000000
-
-var logCount int
-var setupLogLock sync.Mutex
-var setupLogWorking bool
-var currentLogPath string
-var currentLogPathMu sync.RWMutex
-var currentLogFile *os.File
-
-func GetCurrentLogPath() string {
-	currentLogPathMu.RLock()
-	defer currentLogPathMu.RUnlock()
-	return currentLogPath
-}
-
 var WriterMu sync.RWMutex
 var debugEnabled bool
+var files *FileStore
+
+func Files() *FileStore { return files }
 
 func SetupLogger(dir string, debug bool) {
 	debugEnabled = debug
-	directory = dir
-	setupFile(dir)
+	if dir == "" {
+		return
+	}
+	var err error
+	files, err = NewFileStore(FileConfig{Dir: dir})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cannot open runtime log directory:", err)
+		return
+	}
+	gin.DefaultWriter = io.MultiWriter(os.Stdout, fileWriter{})
+	gin.DefaultErrorWriter = io.MultiWriter(os.Stderr, fileWriter{})
 }
 
-var directory string
+type fileWriter struct{}
 
-func setupFile(dir string) {
-	defer func() {
-		setupLogWorking = false
-	}()
-	if dir != "" {
-		ok := setupLogLock.TryLock()
-		if !ok {
-			log.Println("setup log is already working")
-			return
-		}
-		defer func() {
-			setupLogLock.Unlock()
-		}()
-		logPath := filepath.Join(dir, fmt.Sprintf("oneapi-%s.log", time.Now().Format("20060102150405")))
-		fd, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-		if err != nil {
-			log.Fatal("failed to open log file")
-		}
-		currentLogPathMu.Lock()
-		oldFile := currentLogFile
-		currentLogPath = logPath
-		currentLogFile = fd
-		currentLogPathMu.Unlock()
-
-		WriterMu.Lock()
-		gin.DefaultWriter = io.MultiWriter(os.Stdout, fd)
-		gin.DefaultErrorWriter = io.MultiWriter(os.Stderr, fd)
-		if oldFile != nil {
-			_ = oldFile.Close()
-		}
-		WriterMu.Unlock()
+func (fileWriter) Write(p []byte) (int, error) {
+	if err := files.Write(p, false); err != nil {
+		return 0, err
 	}
+	return len(p), nil
 }
 
 func LogInfo(ctx context.Context, msg string)  { Log(ctx, Event{Level: Info, Message: msg}) }
@@ -102,12 +68,4 @@ func Log(ctx context.Context, e Event) {
 		fmt.Fprintln(os.Stderr, "runtime log write failed:", err)
 	}
 	WriterMu.RUnlock()
-	logCount++
-	if logCount > maxLogCount && !setupLogWorking {
-		logCount = 0
-		setupLogWorking = true
-		gopool.Go(func() {
-			setupFile(directory)
-		})
-	}
 }
