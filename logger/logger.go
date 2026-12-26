@@ -108,6 +108,18 @@ func Log(ctx context.Context, e Event) {
 		return
 	}
 	e = prepare(ctx, e)
+	if summary, keep := aggregateEvent(e); summary != nil {
+		writeEvent(prepare(nil, *summary))
+		if !keep {
+			return
+		}
+	} else if !keep {
+		return
+	}
+	writeEvent(e)
+}
+
+func writeEvent(e Event) {
 	WriterMu.RLock()
 	writer := gin.DefaultErrorWriter
 	if e.Level == Info {

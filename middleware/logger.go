@@ -131,6 +131,11 @@ func recordAccessLog(param gin.LogFormatterParams, mode string) {
 func SetUpLogger(server *gin.Engine) {
 	mode := currentAccessLogMode()
 	server.Use(gin.LoggerWithFormatter(func(param gin.LogFormatterParams) string {
+		if param.Keys != nil {
+			if requestID, ok := param.Keys[common.RequestIdKey].(string); ok && logger.ConsumeSkipAccessLog(requestID) {
+				return ""
+			}
+		}
 		if formatAccessLog(param, mode, defaultSlowAccessLogThreshold) == "" {
 			return ""
 		}

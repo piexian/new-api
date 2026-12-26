@@ -116,6 +116,9 @@ func prepare(ctx context.Context, e Event) Event {
 			}
 			if e.GroupName == "" {
 				e.GroupName = c.GetString("group")
+				if e.GroupName == "" {
+					e.GroupName = c.GetString("user_group")
+				}
 			}
 			if c.Request != nil {
 				e.Method = c.Request.Method
@@ -156,6 +159,9 @@ func prepare(ctx context.Context, e Event) Event {
 	e.RequestID = bounded(e.RequestID, 64)
 	e.ErrorCode = bounded(e.ErrorCode, 64)
 	e.Message = sanitize(e.Message)
+	if e.Category == "system" && isNoAvailableChannel(e) {
+		e.Category = "distributor"
+	}
 	e.Extra = ""
 	return e
 }

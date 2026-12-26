@@ -26,7 +26,7 @@ func abortWithOpenAiMessage(c *gin.Context, statusCode int, message string, code
 		},
 	})
 	c.Abort()
-	logger.LogError(c.Request.Context(), fmt.Sprintf("user %d | %s", userId, message))
+	logger.Log(c, logger.Event{ErrorCode: codeStr, Message: fmt.Sprintf("user %d | %s", userId, message)})
 }
 
 func abortWithMidjourneyMessage(c *gin.Context, statusCode int, code int, description string) {
